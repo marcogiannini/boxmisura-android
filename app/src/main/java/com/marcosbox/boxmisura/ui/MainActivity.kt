@@ -127,6 +127,7 @@ class MainActivity : BaseActivity() {
             tr("Apri un progetto (.boxmisura)", "Open a project (.boxmisura)") to { pick("*/*", PROJECT) },
             tr("Apri l'esempio", "Open the example") to { example() },
             tr("Tema", "Theme") to { theme() },
+            tr("Informativa sulla privacy", "Privacy policy") to { web("https://github.com/marcogiannini/boxmisura-android/blob/main/PRIVACY.md") },
             tr("Sito di Marco's Box", "Marco's Box website") to { web("https://www.marcosbox.com") },
         )
         if (BuildConfig.DONATE) items += tr("Sostieni BoxMisura", "Support BoxMisura") to { web("https://ko-fi.com/marcosbox") }

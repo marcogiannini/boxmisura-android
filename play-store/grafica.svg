@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 1024 500" width="1024" height="500">
+  <rect width="1024" height="500" fill="#131519"/>
+  <g transform="translate(56 118)">
+    <path d="M28 92 H228 V196 A24 24 0 0 1 204 220 H52 A24 24 0 0 1 28 196 Z" fill="#ff8a1f"/><rect x="12" y="34" width="232" height="60" rx="20" fill="#c2410c"/><rect x="107" y="34" width="42" height="60" fill="#ffd2a1"/>
+    <path d="M66 106 H146 V208 H66 Z" fill="#0d1117"/><path d="M78 118 H98 V138 H78 Z M114 118 H134 V138 H114 Z M78 150 H98 V170 H78 Z M114 150 H134 V170 H114 Z M96 182 H116 V208 H96 Z" fill="#ff8a1f"/>
+    <path d="M178 110 V204 M164 110 H192 M164 204 H192 M171 157 H185" fill="none" stroke="#0d1117" stroke-width="10" stroke-linecap="round"/>
+  </g>
+  <text x="350" y="236" font-family="Ubuntu, DejaVu Sans, sans-serif" font-weight="700" font-size="92" fill="#ffffff">Box<tspan fill="#ff8a1f">Misura</tspan></text>
+  <text x="354" y="300" font-family="Ubuntu, DejaVu Sans, sans-serif" font-size="38" fill="#a9b0b9">Facciate misurate da una foto</text>
+</svg>

@@ -131,16 +131,15 @@ class EditorActivity : BaseActivity() {
         undoButton = ui.icon(R.drawable.ic_undo, tr("Annulla", "Undo")) { step(undo, redo) }
         redoButton = ui.icon(R.drawable.ic_redo, tr("Ripeti", "Redo")) { step(redo, undo) }
         val header = ui.row(ui.icon(R.drawable.ic_back, tr("Indietro", "Back")) { finish() }, title, flatButton, undoButton, redoButton)
-        tabs = ui.row().apply { setPadding(ui.dp(12), 0, ui.dp(4), ui.dp(6)) }
-        val tabScroll = HorizontalScrollView(this).apply { addView(tabs); isHorizontalScrollBarEnabled = false }
+        tabs = ui.row().apply { setPadding(ui.dp(10), 0, ui.dp(4), ui.dp(6)) }
         val scroll = ScrollView(this).apply { addView(panel) }
         panel.setPadding(ui.dp(14), ui.dp(10), ui.dp(14), ui.dp(14))
         val wide = resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
         val root = if (wide) {
-            val side = ui.column(header, tabScroll, scroll.apply { layoutParams = ui.lp(h = 0, weight = 1f) }).apply { layoutParams = ui.lp(0, ViewGroup.LayoutParams.MATCH_PARENT, 0.42f) }
+            val side = ui.column(header, tabs, scroll.apply { layoutParams = ui.lp(h = 0, weight = 1f) }).apply { layoutParams = ui.lp(0, ViewGroup.LayoutParams.MATCH_PARENT, 0.42f) }
             LinearLayout(this).apply { addView(canvas, ui.lp(0, ViewGroup.LayoutParams.MATCH_PARENT, 0.58f)); addView(side) }
         } else {
-            ui.column(header, tabScroll).apply {
+            ui.column(header, tabs).apply {
                 addView(canvas, ui.lp(h = 0, weight = 0.6f))
                 addView(scroll, ui.lp(h = 0, weight = 0.4f))
             }
@@ -321,8 +320,16 @@ class EditorActivity : BaseActivity() {
         state(flatButton, step > Step.SCALE && plane != null)
         flatButton.imageTintList = android.content.res.ColorStateList.valueOf(if (flatView) ui.accent else ui.ink)
         tabs.removeAllViews()
-        listOf(Step.PLANE to tr("1 Piano", "1 Plane"), Step.SCALE to tr("2 Misure note", "2 Known lengths"), Step.ITEMS to tr("3 Elementi", "3 Elements"), Step.RESULTS to tr("4 Risultati", "4 Results"))
-            .forEach { (s, l) -> tabs.addView(ui.chip(l, s == step, ui.accent, enabled(s)) { go(s) }) }
+        listOf(Step.PLANE to tr("1 Piano", "1 Plane"), Step.SCALE to tr("2 Misure", "2 Lengths"), Step.ITEMS to tr("3 Elementi", "3 Elements"), Step.RESULTS to tr("4 Risultati", "4 Results"))
+            .forEach { (s, l) ->
+                // Tutti e quattro i passi sempre visibili, anche sui telefoni stretti.
+                tabs.addView(ui.oneLine(ui.chip(l, s == step, ui.accent, enabled(s)) { go(s) }).apply {
+                    textSize = 13f
+                    minWidth = 0
+                    setPadding(ui.dp(4), 0, ui.dp(4), 0)
+                    layoutParams = ui.lp(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f, r = 6)
+                })
+            }
         panel.removeAllViews()
         when (step) {
             Step.PLANE -> planePanel()

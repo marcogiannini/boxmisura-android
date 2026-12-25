@@ -2,7 +2,11 @@
 
 Apre l'esempio, percorre i passi e controlla la superficie netta. Le schermate finiscono in schermate/.
 Si ferma con un errore se manca un testo o se l'app si chiude.
+Con MINIATURE=1 usa l'italiano e il formato 9:16 del Play Store, e scrive le schermate anche nel registro.
 """
+import base64
+import glob
+import io
 import os
 import re
 import subprocess
@@ -57,6 +61,33 @@ def tap(*texts):
 out = adb("install", "-r", APK)
 assert "Success" in out, out
 adb("logcat", "-c")
+STORE = os.environ.get("MINIATURE") == "1"
+if STORE:
+    adb("shell", "wm", "size", "1080x1920")
+    adb("shell", "wm", "density", "420")
+    adb("shell", "cmd", "locale", "set-app-locales", PKG, "--locales", "it-IT")
+    adb("shell", "settings", "put", "global", "sysui_demo_allowed", "1")
+    for c in ("enter", "clock -e hhmm 1000", "battery -e level 100 -e plugged false", "network -e wifi show -e level 4", "notifications -e visible false"):
+        adb("shell", "am broadcast -a com.android.systemui.demo -e command " + c)
+    time.sleep(3)
+
+
+def miniatures():
+    if not STORE:
+        return
+    from PIL import Image
+
+    for f in sorted(glob.glob("schermate/*.png")):
+        b = io.BytesIO()
+        Image.open(f).convert("RGB").save(b, "JPEG", quality=88)
+        t = base64.b64encode(b.getvalue()).decode()
+        for i in range(0, len(t), 8000):
+            print("MINI", os.path.basename(f)[:-4], t[i:i + 8000])
+
+
+import atexit
+
+atexit.register(miniatures)
 adb("shell", "monkey", "-p", PKG, "-c", "android.intent.category.LAUNCHER", "1")
 find("Prova con un esempio", "Try an example")
 shot("1-inizio")
@@ -66,7 +97,7 @@ time.sleep(3)
 shot("2-elementi")
 tap("1 Piano", "1 Plane")
 shot("3-piano")
-tap("2 Misure note", "2 Known lengths")
+tap("2 Misure", "2 Lengths")
 shot("4-misure")
 tap("3 Elementi", "3 Elements")
 tap("Foto raddrizzata", "Straightened photo")
@@ -91,5 +122,20 @@ time.sleep(3)
 shot("7-orizzontale")
 adb("shell", "settings", "put", "system", "user_rotation", "0")
 time.sleep(3)
+crashed()
+# Una foto nuova: dai quattro angoli in poi, come la userebbe chi apre l'app per la prima volta.
+adb("shell", "am", "force-stop", PKG)
+adb("shell", "monkey", "-p", PKG, "-c", "android.intent.category.LAUNCHER", "1")
+find("I tuoi progetti", "Your projects")
+shot("9-progetti")
+tap("Facciata di esempio")
+tap("1 Piano", "1 Plane")
+tap("Ricomincia", "Start over")
+x, y = find("Foto della facciata", "Facade photo")
+for dx, dy in ((-150, -100), (150, -100), (150, 100), (-150, 100)):
+    adb("shell", "input", "tap", str(x + dx), str(y + dy))
+    time.sleep(1)
+find("Continua", "Continue")
+shot("10-quattro-angoli")
 crashed()
 print("Prova superata")
