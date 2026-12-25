@@ -36,10 +36,10 @@ def crashed():
         sys.exit(log)
 
 
-def find(*texts, wait=40):
+def find(*texts, wait=40, must=True):
     """Centro del primo elemento il cui testo o descrizione contiene una delle varianti (italiano o inglese)."""
     end = time.time() + wait
-    while time.time() < end:
+    while True:
         crashed()
         adb("shell", "uiautomator", "dump", "/sdcard/ui.xml")
         xml = adb("shell", "cat", "/sdcard/ui.xml")
@@ -49,7 +49,11 @@ def find(*texts, wait=40):
             if any(t[1:] in labels if t[0] == "=" else any(t in v for v in labels) for t in texts):
                 x0, y0, x1, y1 = map(int, re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', n).groups())
                 return (x0 + x1) // 2, (y0 + y1) // 2
+        if time.time() >= end:
+            break
         time.sleep(1)
+    if not must:
+        return None
     shot("errore")
     sys.exit(f"Non trovo: {texts}")
 
@@ -141,14 +145,27 @@ crashed()
 # Riconoscimento: toglie le finestre e controlla che l'app le ritrovi.
 tap("=Elementi", "=Elements")
 w, h = map(int, re.findall(r"(\d+)x(\d+)", adb("shell", "wm", "size"))[-1])
+
+
+def scroll_to(*texts):
+    """Scorre il pannello finché il testo compare: prima in alto, poi un po' alla volta verso il basso."""
+    x = str(w // 2)
+    for _ in range(4):
+        adb("shell", "input", "swipe", x, str(int(h * .68)), x, str(int(h * .82)), "200")
+    for _ in range(14):
+        time.sleep(1)
+        if find(*texts, wait=0, must=False):
+            return
+        adb("shell", "input", "swipe", x, str(int(h * .80)), x, str(int(h * .70)), "500")
+    find(*texts, wait=1)
+
+
 for n in range(1, 8):
-    adb("shell", "input", "swipe", str(w // 2), str(int(h * .84)), str(w // 2), str(int(h * .66)), "400")
-    time.sleep(1)
+    scroll_to(f"=Finestra {n}")
     tap(f"=Finestra {n}")
+    scroll_to("=Elimina", "=Delete")
     tap("=Elimina", "=Delete")
-adb("shell", "input", "swipe", str(w // 2), str(int(h * .7)), str(w // 2), str(int(h * .86)), "300")
-time.sleep(1)
-adb("shell", "input", "swipe", str(w // 2), str(int(h * .84)), str(w // 2), str(int(h * .78)), "400")
+scroll_to("Trova altri elementi", "Find more elements")
 tap("Trova altri elementi", "Find more elements")
 start = time.time()
 find("Aggiungi 7", "Add 7", wait=90)
