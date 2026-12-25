@@ -52,6 +52,7 @@ class Net(input: InputStream) {
                 t = r
                 if (block == 3 || block == 6 || block == 13) taps += t
             }
+            // Nel file seguono le riduzioni di 1/32, 1/16, 1/8 e 1/4.
             val side = List(4) { i -> conv(if (i == 0) t else taps[3 - i]) }
             var p = separable(side[0])
             for (i in 1..3) p = separable(up(p).also { add(it, side[i]) })

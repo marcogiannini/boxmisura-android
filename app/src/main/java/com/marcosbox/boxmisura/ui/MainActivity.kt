@@ -99,9 +99,10 @@ class MainActivity : BaseActivity() {
             layoutParams = ui.lp(h = ui.dp(150))
         }
         val n = e.project.items.size
-        val when_ = DateUtils.getRelativeTimeSpanString(e.modified, System.currentTimeMillis(), DateUtils.MINUTE_IN_MILLIS)
+        val age = System.currentTimeMillis() - e.modified
+        val whenText = if (age < DateUtils.MINUTE_IN_MILLIS) tr("adesso", "just now") else DateUtils.getRelativeTimeSpanString(e.modified, e.modified + age, DateUtils.MINUTE_IN_MILLIS)
         val count = if (n == 0) tr("Da misurare", "To be measured") else "$n ${if (n == 1) tr("elemento", "element") else tr("elementi", "elements")}"
-        val texts = ui.column(ui.oneLine(ui.text(e.project.name, 17f, bold = true)), ui.oneLine(ui.text("$count, $when_", 14f, ui.muted)))
+        val texts = ui.column(ui.oneLine(ui.text(e.project.name, 17f, bold = true)), ui.oneLine(ui.text("$count, $whenText", 14f, ui.muted)))
             .apply { layoutParams = ui.lp(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f, r = 8) }
         val net = e.project.solve()?.takeIf { it.scaled }?.let { e.project.totals(it).net }?.takeIf { it > 0 }
         val row = ui.row(texts)

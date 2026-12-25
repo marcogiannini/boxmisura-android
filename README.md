@@ -9,7 +9,7 @@ Creato da **Marco Giannini** – [Marco's Box](https://www.marcosbox.com) · [in
 1. Scatta la foto il più possibile di fronte, oppure sceglila dalla galleria.
 2. **Piano:** tocca i 4 angoli di un rettangolo sulla facciata. Tieni premuto per mirare con la lente, solleva per confermare.
 3. **Misure note:** indica e scrivi due misure prese sul posto, una orizzontale e una verticale.
-4. **Elementi:** disegna facciata, finestre, porte e balconi.
+4. **Elementi:** «Trova gli elementi» propone finestre, porte e balconi. Togli quelli sbagliati con un tocco e aggiungi a mano quello che manca.
 5. **Risultati:** superficie lorda, aperture e superficie netta. Condividi in PDF, DXF, CSV o PNG.
 
 Le misure servono per computi preliminari e preventivi: non sostituiscono il rilievo sul posto quando serve precisione.
@@ -19,6 +19,20 @@ Le misure servono per computi preliminari e preventivi: non sostituiscono il ril
 - Android 8 o successivo, italiano e inglese, tema scuro e chiaro.
 - Nessun permesso e nessuna connessione a Internet: vedi [PRIVACY.md](PRIVACY.md).
 - Kotlin con le viste di Android, senza librerie esterne.
+
+## Riconoscimento automatico
+
+Una piccola rete neurale (2 MB) cerca finestre, porte e balconi sulla foto raddrizzata. Gira sul computer o sul telefono, senza Internet. Su 60 facciate mai usate per l'addestramento:
+
+| | Trovati | Proposte giuste |
+|---|---|---|
+| Finestre | 86% | 91% |
+| Porte | 64% | 76% |
+| Balconi | 61% | 62% |
+
+I bordi proposti hanno un errore tipico del 5% circa su larghezza e altezza: **controllali e correggili** prima di usare le superfici. Le persiane chiuse possono sfuggire e le finestre larghe possono essere divise in due.
+
+Il modello è addestrato con [CMP Facade Database](https://cmp.felk.cvut.cz/~tylecr1/facade/) (R. Tyleček, R. Šára, CC BY-SA) e con le [facciate di San Pietroburgo](https://github.com/Urban-Research-Lab/building-facades-advertising-dataset) di Urban Research Lab (CC0), partendo da MobileNetV2 di [timm](https://github.com/huggingface/pytorch-image-models) (Apache 2.0). Il file `riconoscimento.bin` è distribuito con licenza CC BY-SA. Gli script sono in `tools/riconoscimento`.
 
 ## Compilare
 

@@ -195,7 +195,11 @@ class CanvasView(private val e: EditorActivity) : View(e) {
             val b = screen(r.b) ?: return@forEachIndexed
             handle(c, a, PINK)
             handle(c, b, PINK)
-            tag(c, (a.first + b.first) / 2, (a.second + b.second) / 2 - 28 * d, "M${i + 1}: ${num(r.len)} m", PINK)
+            // Le misure verticali hanno l'etichetta di lato, quelle orizzontali sotto: così non si coprono.
+            val s = "M${i + 1}: ${num(r.len)} m"
+            val upright = kotlin.math.abs(b.second - a.second) > kotlin.math.abs(b.first - a.first)
+            if (upright) tag(c, (a.first + b.first) / 2 + text.measureText(s) / 2 + 22 * d, (a.second + b.second) / 2, s, PINK)
+            else tag(c, (a.first + b.first) / 2, (a.second + b.second) / 2 + 30 * d, s, PINK)
         }
     }
 

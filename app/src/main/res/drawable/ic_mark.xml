@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- La scatola di Marco's Box è un edificio, con la quota lungo la facciata. Senza sfondo, per l'intestazione. -->
+<!-- Marchio senza sfondo, per l'intestazione. Creata da tools/icona.py. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp" android:height="108dp" android:viewportWidth="68" android:viewportHeight="68">
   <group android:translateX="-21" android:translateY="-23">

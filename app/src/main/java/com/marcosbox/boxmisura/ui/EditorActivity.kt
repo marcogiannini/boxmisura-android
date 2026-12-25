@@ -593,9 +593,11 @@ class EditorActivity : BaseActivity() {
                     refresh()
                 }.apply { layoutParams = ui.lp(b = 8) })
             }
-            val first = project.items.none { it.kind != Kind.FACADE }
-            panel.addView(ui.iconButton(R.drawable.ic_wand, tr("Trova gli elementi", "Find elements"), primary = first) { recognise() }.apply { layoutParams = ui.lp(b = 10) })
         }
+        // In evidenza finché non c'è nulla, poi sotto gli strumenti per correggere.
+        val first = project.items.none { it.kind != Kind.FACADE }
+        val find = ui.iconButton(R.drawable.ic_wand, if (first) tr("Trova gli elementi", "Find elements") else tr("Trova altri elementi", "Find more elements"), primary = first) { recognise() }
+        if (first && draft.isEmpty()) panel.addView(find.apply { layoutParams = ui.lp(b = 10) })
         val shapes = tool == Tool.RECT || tool == Tool.POLY
         panel.addView(ui.row(*Kind.values().map { k ->
             ui.tile(k.icon, k.short, k.color, shapes && kind == k) { kind = k; if (!shapes) tool = Tool.RECT; draft.clear(); refresh() }
@@ -613,6 +615,7 @@ class EditorActivity : BaseActivity() {
             val back = secondary(tr("Togli il punto", "Remove the point")) { draft.removeAt(draft.size - 1); refresh() }
             if (tool == Tool.POLY) foot(back, primary(tr("Chiudi il poligono", "Close the polygon"), draft.size >= 3) { closePoly() }) else foot(back)
         } else if (project.items.isNotEmpty()) {
+            if (!first) panel.addView(find.apply { layoutParams = ui.lp(t = 4) })
             itemList()
             foot(primary(tr("Vedi i risultati", "See the results")) { go(Step.RESULTS) })
         }

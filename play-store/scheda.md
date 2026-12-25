@@ -24,7 +24,7 @@ COME FUNZIONA
 • Fotografa la facciata o scegli una foto dalla galleria
 • Tocca i 4 angoli di un rettangolo sulla facciata
 • Scrivi due misure prese sul posto, una orizzontale e una verticale
-• Disegna facciata, finestre, porte e balconi: le misure escono da sole
+• L'app cerca finestre, porte e balconi: tu controlli, correggi e aggiungi quello che manca
 
 RISULTATI
 • Larghezza, altezza, superficie e perimetro di ogni elemento
@@ -39,7 +39,7 @@ ESPORTAZIONE
 • Progetto da continuare con BoxMisura per Windows, macOS e Linux
 
 RISERVATEZZA
-• Nessun permesso richiesto e nessuna connessione a Internet
+• Nessun permesso e nessuna connessione a Internet: anche il riconoscimento avviene sul telefono
 • Niente pubblicità, account o tracciamento
 • Codice aperto, licenza MIT
 
@@ -65,7 +65,7 @@ HOW IT WORKS
 • Photograph the facade or pick a photo from your gallery
 • Tap the 4 corners of a rectangle on the facade
 • Type two lengths taken on site, one horizontal and one vertical
-• Draw the facade, windows, doors and balconies: sizes come out by themselves
+• The app looks for windows, doors and balconies: you check, correct and add what is missing
 
 RESULTS
 • Width, height, area and perimeter of every element
