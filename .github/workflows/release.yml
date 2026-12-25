@@ -55,7 +55,11 @@ jobs:
           V=${{ steps.ver.outputs.version }}
           mkdir -p dist
           cp app/build/outputs/apk/github/release/app-github-release.apk "dist/BoxMisura-$V-android.apk"
-          cd dist && sha256sum *.apk > SHA256SUMS
+          # Il pacchetto per il Play Store va nella release solo se è firmato con la chiave vera.
+          if [ "${{ steps.key.outputs.signed }}" = "true" ]; then
+            cp app/build/outputs/bundle/playRelease/app-play-release.aab "dist/BoxMisura-$V-play-store.aab"
+          fi
+          cd dist && sha256sum BoxMisura-* > SHA256SUMS
 
       - uses: actions/upload-artifact@v5
         with:
@@ -78,6 +82,9 @@ jobs:
           V=${{ steps.ver.outputs.version }}
           if gh release view "v$V" >/dev/null 2>&1; then
             echo "La release v$V esiste già."
+            if ! gh release view "v$V" --json assets --jq '.assets[].name' | grep -q '\.aab$'; then
+              gh release upload "v$V" "dist/BoxMisura-$V-play-store.aab"
+            fi
             exit 0
           fi
           NOTES=".github/release-notes/v$V.md"
