@@ -55,7 +55,7 @@ class CanvasView(private val e: EditorActivity) : View(e) {
 
     private val line = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeJoin = Paint.Join.ROUND; strokeCap = Paint.Cap.ROUND }
     private val fill = Paint(Paint.ANTI_ALIAS_FLAG)
-    private val text = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE; textSize = 13f * resources.displayMetrics.scaledDensity }
+    private val text = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE; textSize = 14f * resources.displayMetrics.scaledDensity; typeface = android.graphics.Typeface.create("sans-serif-condensed", android.graphics.Typeface.BOLD) }
     private val image = Paint(Paint.FILTER_BITMAP_FLAG)
     private val path = Path()
     private val matrix = Matrix()
@@ -143,7 +143,7 @@ class CanvasView(private val e: EditorActivity) : View(e) {
     }
 
     override fun onDraw(c: Canvas) {
-        c.drawColor(0xFF0A0B0E.toInt())
+        c.drawColor(0xFF0D0E11.toInt())
         val bmp: Bitmap = (if (flat != null) e.flatBitmap else e.bitmap) ?: return
         val b = bounds()
         val w = v
@@ -156,6 +156,7 @@ class CanvasView(private val e: EditorActivity) : View(e) {
             Step.SCALE -> drawRefs(c)
             else -> drawItems(c)
         }
+        e.proposals?.let { drawProposals(c, it) }
         drawDraft(c)
         focus?.let { loupe(c, bmp, b, it) }
     }
@@ -196,6 +197,24 @@ class CanvasView(private val e: EditorActivity) : View(e) {
             handle(c, b, PINK)
             tag(c, (a.first + b.first) / 2, (a.second + b.second) / 2 - 28 * d, "M${i + 1}: ${num(r.len)} m", PINK)
         }
+    }
+
+    /** Proposte del riconoscimento: colorate quelle da aggiungere, solo un filo bianco per quelle tolte. */
+    private fun drawProposals(c: Canvas, all: List<EditorActivity.Proposal>) {
+        for (q in all.sortedBy { it.item.kind == Kind.BALCONY }) {
+            if (!e.shown(q)) continue
+            val s = points(q.item.pts, true)
+            if (q.removed) { drawPath(c, s, true, 0x99FFFFFF.toInt(), 1f); continue }
+            drawPath(c, s, true, q.item.kind.color, 2.2f, q.item.kind.rgb or 0x40000000)
+        }
+    }
+
+    private fun proposalAt(x: Float, y: Float): EditorActivity.Proposal? {
+        val t = P(x.toDouble(), y.toDouble())
+        return e.proposals.orEmpty().filter { e.shown(it) }.mapNotNull { q ->
+            val s = points(q.item.pts, true).map { (a, b) -> P(a.toDouble(), b.toDouble()) }
+            if (s.size > 2 && (Geom.contains(s, t) || Geom.dist(Geom.centroid(s), t) < 16 * d)) q to Geom.area(s) else null
+        }.minByOrNull { it.second }?.first
     }
 
     private fun drawItems(c: Canvas) {
@@ -278,7 +297,7 @@ class CanvasView(private val e: EditorActivity) : View(e) {
         c.drawCircle(ox, oy, r, line)
     }
 
-    private fun drawing() = when (e.step) {
+    private fun drawing() = if (e.proposals != null) false else when (e.step) {
         Step.PLANE -> project.plane == null
         Step.SCALE, Step.ITEMS -> e.tool != Tool.SELECT
         else -> false
@@ -288,6 +307,7 @@ class CanvasView(private val e: EditorActivity) : View(e) {
 
     /** Cosa c'è sotto il dito da poter trascinare. */
     private fun grab(x: Float, y: Float): Pair<Drag, P?> {
+        if (e.proposals != null) return Drag.Pan to null
         val c = ArrayList<Triple<Drag, P, Float>>()
         fun add(g: Drag, p: P) { near(p, x, y)?.let { c += Triple(g, p, it) } }
         when (e.step) {
@@ -362,7 +382,8 @@ class CanvasView(private val e: EditorActivity) : View(e) {
                 if (g === Drag.Place && f != null) place(f.first, f.second)
                 else if (g != null && !moved) {
                     performClick()
-                    if (e.step >= Step.ITEMS) e.select(itemAt(ev.x, ev.y))
+                    if (e.proposals != null) proposalAt(ev.x, ev.y)?.let { e.toggle(it) }
+                    else if (e.step == Step.ITEMS) e.select(itemAt(ev.x, ev.y))
                 } else if (g != null && g !is Drag.Pan) e.commit()
             }
             MotionEvent.ACTION_CANCEL -> { drag = null; focus = null; e.commit() }

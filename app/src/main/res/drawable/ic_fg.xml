@@ -1,7 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- La scatola di Marco's Box è un edificio, con la quota lungo la facciata. Creata da tools/icona.py. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
-    <path android:strokeColor="#FFFF8A1F" android:strokeWidth="5" android:strokeLineCap="round" android:strokeLineJoin="round" android:pathData="M33,42L33,75L75,75L75,42M33,42L26,33M75,42L82,33" />
-    <path android:fillColor="#FFFFFFFF" android:pathData="M42,44H48V50H42ZM52,44H58V50H52ZM42,54H48V60H42ZM52,54H58V60H52Z" />
-    <path android:strokeColor="#FFFFFFFF" android:strokeWidth="3" android:strokeLineCap="round" android:pathData="M66,45V67M63,45H69M63,67H69M42,67H58" />
+    <path android:fillColor="#FFFF8A1F" android:pathData="M34.24,37.30L55.20,49.40L55.20,74.00L34.24,61.90Z" />
+    <path android:fillColor="#FFC2410C" android:pathData="M55.20,49.40L76.16,37.30L76.16,61.90L55.20,74.00Z" />
+    <path android:fillColor="#FFFFB061" android:pathData="M55.20,25.20L76.16,37.30L55.20,49.40L34.24,37.30Z" />
+    <path android:fillColor="#FFFFE3C2" android:pathData="M47.24,29.80L68.19,41.90L63.16,44.80L42.21,32.70Z" />
+    <path android:fillColor="#FFFFE3C2" android:pathData="M63.16,44.80L68.19,41.90L68.19,49.28L63.16,52.18Z" />
+    <path android:fillColor="#FF16181D" android:pathData="M37.39,42.56L43.04,45.83L43.04,52.47L37.39,49.20ZM46.40,47.76L52.06,51.03L52.06,57.67L46.40,54.40ZM37.39,52.40L43.04,55.67L43.04,62.31L37.39,59.04ZM46.40,57.60L52.06,60.87L52.06,72.19L46.40,68.92Z" />
+    <path android:strokeColor="#FFFFFFFF" android:strokeWidth="2.9" android:strokeLineCap="round" android:pathData="M34.24,68.80L55.20,80.90M32.98,72.40L35.50,65.20M53.94,84.50L56.46,77.30" />
 </vector>

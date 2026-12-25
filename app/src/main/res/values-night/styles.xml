@@ -4,5 +4,20 @@
         <item name="android:colorAccent">@color/accent</item>
         <item name="android:colorPrimary">@color/surface</item>
         <item name="android:windowBackground">@color/bg</item>
+        <item name="android:alertDialogTheme">@style/Alert</item>
+    </style>
+    <style name="Alert" parent="@android:style/Theme.Material.Dialog.Alert">
+        <item name="android:colorAccent">@color/accent</item>
+        <item name="android:windowBackground">@drawable/dialog</item>
+    </style>
+    <style name="Sheet" parent="@android:style/Theme.Material.Dialog">
+        <item name="android:windowNoTitle">true</item>
+        <item name="android:windowMinWidthMajor">0dp</item>
+        <item name="android:windowMinWidthMinor">0dp</item>
+        <item name="android:windowAnimationStyle">@style/SheetMotion</item>
+    </style>
+    <style name="SheetMotion">
+        <item name="android:windowEnterAnimation">@anim/sheet_in</item>
+        <item name="android:windowExitAnimation">@anim/sheet_out</item>
     </style>
 </resources>

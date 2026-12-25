@@ -2,8 +2,15 @@ package com.marcosbox.boxmisura.ui
 
 import android.app.Activity
 import android.app.AlertDialog
+import android.app.Dialog
 import android.content.res.ColorStateList
+import android.graphics.Canvas
+import android.graphics.ColorFilter
+import android.graphics.Paint
+import android.graphics.PixelFormat
 import android.graphics.Typeface
+import android.graphics.drawable.ColorDrawable
+import android.graphics.drawable.Drawable
 import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.RippleDrawable
 import android.os.Build
@@ -16,18 +23,49 @@ import android.view.View
 import android.view.ViewGroup
 import android.view.WindowManager
 import android.widget.EditText
+import android.widget.FrameLayout
 import android.widget.ImageButton
+import android.widget.ImageView
 import android.widget.LinearLayout
+import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
 import com.marcosbox.boxmisura.R
+import com.marcosbox.boxmisura.core.Kind
 import com.marcosbox.boxmisura.core.num
 import com.marcosbox.boxmisura.core.parseNum
 import com.marcosbox.boxmisura.core.tr
 
-/** Mattoni dell'interfaccia: viste native, con lo stile delle altre app di Marco's Box. */
+/**
+ * Linea di quota, come nelle tavole di un progetto: un tratto con le tacche oblique agli estremi.
+ * È il segno di BoxMisura: indica i passi e accompagna le misure.
+ */
+class Quota(private val density: Float, private val color: Int, private val bold: Boolean = false, private val inset: Float = 5f, private val start: Boolean = true, private val end: Boolean = true) : Drawable() {
+    private val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { strokeCap = Paint.Cap.ROUND }
+    override fun draw(c: Canvas) {
+        val y = bounds.bottom - 9 * density
+        val l = bounds.left + if (start) inset * density else 0f
+        val r = bounds.right - if (end) inset * density else 0f
+        val t = 4.5f * density
+        paint.color = color
+        paint.strokeWidth = (if (bold) 3f else 1.5f) * density
+        c.drawLine(l, y, r, y, paint)
+        paint.strokeWidth = 2f * density
+        if (start) c.drawLine(l - t, y + t, l + t, y - t, paint)
+        if (end) c.drawLine(r - t, y + t, r + t, y - t, paint)
+    }
+    override fun setAlpha(alpha: Int) {}
+    override fun setColorFilter(f: ColorFilter?) {}
+    @Deprecated("Deprecated in Java") override fun getOpacity() = PixelFormat.TRANSLUCENT
+}
+
+/** Voce di un menu. */
+class Row(val icon: Int, val label: String, val note: String = "", val on: Boolean = false, val danger: Boolean = false, val action: () -> Unit)
+
+/** Mattoni dell'interfaccia: viste native, con i colori delle altre app di Marco's Box. */
 class Ui(val a: Activity) {
     val bg = a.getColor(R.color.bg)
+    val raised = a.getColor(R.color.raised)
     val surface = a.getColor(R.color.surface)
     val ink = a.getColor(R.color.ink)
     val muted = a.getColor(R.color.muted)
@@ -36,6 +74,7 @@ class Ui(val a: Activity) {
     val line = a.getColor(R.color.line)
     val danger = a.getColor(R.color.danger)
     val ok = a.getColor(R.color.live)
+    val warn = a.getColor(R.color.warn)
 
     fun dp(v: Int): Int = (v * a.resources.displayMetrics.density + 0.5f).toInt()
 
@@ -51,6 +90,100 @@ class Ui(val a: Activity) {
         setTextSize(TypedValue.COMPLEX_UNIT_SP, sp)
         setTextColor(color)
         typeface = if (bold) Typeface.create("sans-serif-medium", Typeface.NORMAL) else Typeface.DEFAULT
+    }
+
+    /** Cifre delle misure: carattere stretto, come nelle quote. */
+    fun figure(s: CharSequence, sp: Float, color: Int = ink): TextView = text(s, sp, color).apply { typeface = Typeface.create("sans-serif-condensed", Typeface.BOLD) }
+
+    fun image(res: Int, tint: Int, size: Int = 24): ImageView = ImageView(a).apply {
+        setImageResource(res)
+        imageTintList = ColorStateList.valueOf(tint)
+        layoutParams = lp(dp(size), dp(size))
+    }
+
+    /** Pulsante con icona e testo affiancati. */
+    fun iconButton(res: Int, label: String, primary: Boolean = false, color: Int = accent, onClick: () -> Unit): LinearLayout =
+        row(image(res, if (primary) onAccent else color, 22), oneLine(text(label, 16f, if (primary) onAccent else color, bold = true)).apply { layoutParams = lp(ViewGroup.LayoutParams.WRAP_CONTENT, l = 10) }).apply {
+            gravity = Gravity.CENTER
+            minimumHeight = dp(52)
+            setPadding(dp(14), dp(6), dp(14), dp(6))
+            background = ripple(shape(if (primary) color else raised, 14), 14)
+            isFocusable = true
+            contentDescription = label
+            setOnClickListener { onClick() }
+        }
+
+    /** Casella con l'icona sopra e il nome sotto: strumenti e azioni. */
+    fun tile(res: Int, label: String, color: Int, on: Boolean = false, onClick: () -> Unit): LinearLayout = column(
+        image(res, if (on) color else (if (color == ink) muted else color), 24),
+        text(label, 11.5f, if (on) ink else muted, bold = on).apply { setSingleLine(true); gravity = Gravity.CENTER; layoutParams = lp(t = 4) },
+    ).apply {
+        gravity = Gravity.CENTER
+        minimumHeight = dp(60)
+        setPadding(dp(2), dp(6), dp(2), dp(6))
+        background = ripple(if (on) shape((color and 0xFFFFFF) or 0x38000000, 14, color) else null, 14)
+        isSelected = on
+        isFocusable = true
+        contentDescription = label
+        layoutParams = lp(0, weight = 1f, l = 1, r = 1)
+        setOnClickListener { onClick() }
+    }
+
+    /** Menu che sale dal basso, a portata di pollice. */
+    fun sheet(title: String, rows: List<Row>, note: String = "") {
+        val d = Dialog(a, R.style.Sheet)
+        val list = column()
+        for (r in rows) {
+            val color = if (r.danger) danger else if (r.on) accent else ink
+            val texts = column(text(r.label, 16f, color, bold = r.on)).apply { layoutParams = lp(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f, l = 18) }
+            if (r.note.isNotEmpty()) texts.addView(text(r.note, 13.5f, muted))
+            val line = row(image(r.icon, if (r.danger) danger else accent), texts)
+            if (r.on) line.addView(image(R.drawable.ic_check, accent, 20))
+            line.minimumHeight = dp(56)
+            line.setPadding(dp(24), dp(8), dp(24), dp(8))
+            line.background = ripple(null, 0)
+            line.isFocusable = true
+            line.setOnClickListener { d.dismiss(); r.action() }
+            list.addView(line)
+        }
+        val head = column(View(a).apply { background = shape(line, 2); layoutParams = lp(dp(40), dp(4), b = 14).apply { gravity = Gravity.CENTER_HORIZONTAL } }, text(title, 19f, bold = true).apply { layoutParams = lp(l = 24, r = 24) })
+        if (note.isNotEmpty()) head.addView(text(note, 14f, muted).apply { layoutParams = lp(l = 24, t = 4, r = 24) })
+        val box = column(head, ScrollView(a).apply { addView(list); layoutParams = lp(t = 8) }).apply {
+            background = GradientDrawable().apply { setColor(surface); val r = dp(24).toFloat(); cornerRadii = floatArrayOf(r, r, r, r, 0f, 0f, 0f, 0f) }
+            setPadding(0, dp(10), 0, dp(12))
+        }
+        d.setContentView(box)
+        d.window?.apply {
+            setBackgroundDrawable(ColorDrawable(0))
+            setGravity(Gravity.BOTTOM)
+            setLayout(minOf(a.resources.displayMetrics.widthPixels, dp(560)), ViewGroup.LayoutParams.WRAP_CONTENT)
+        }
+        d.show()
+    }
+
+    /** Barra dei passi: una catena di quote, con il tratto corrente più marcato. */
+    fun rail(steps: List<String>, current: Int, enabled: (Int) -> Boolean, go: (Int) -> Unit): LinearLayout = row().apply {
+        setPadding(dp(12), 0, dp(12), 0)
+        steps.forEachIndexed { i, s ->
+            val on = i == current
+            val color = if (i <= current) accent else if (enabled(i)) muted else this@Ui.line
+            addView(FrameLayout(a).apply {
+                addView(View(a).apply { background = Quota(density = a.resources.displayMetrics.density, color = color, bold = on, start = i == 0) })
+                addView(oneLine(text(s, 14f, if (on) ink else if (enabled(i)) muted else (muted and 0xFFFFFF) or 0x80000000.toInt(), bold = on)).apply {
+                    gravity = Gravity.CENTER
+                    ellipsize = null
+                    setAutoSizeTextTypeUniformWithConfiguration(10, 14, 1, TypedValue.COMPLEX_UNIT_SP)
+                    setPadding(dp(4), 0, dp(4), dp(14))
+                })
+                background = ripple(null, 10)
+                isEnabled = enabled(i)
+                isSelected = on
+                isFocusable = true
+                contentDescription = s
+                layoutParams = lp(0, dp(50), 1f)
+                setOnClickListener { go(i) }
+            })
+        }
     }
 
     fun oneLine(t: TextView): TextView = t.apply { setSingleLine(true); ellipsize = TextUtils.TruncateAt.END }
@@ -194,3 +327,14 @@ class Ui(val a: Activity) {
         }
     }
 }
+
+/** Icona e nome breve di ogni tipo di elemento. */
+val Kind.icon: Int get() = when (this) {
+    Kind.FACADE -> R.drawable.ic_k_facade
+    Kind.WINDOW -> R.drawable.ic_k_window
+    Kind.DOOR -> R.drawable.ic_k_door
+    Kind.OPENING -> R.drawable.ic_k_opening
+    Kind.BALCONY -> R.drawable.ic_k_balcony
+    Kind.DETAIL -> R.drawable.ic_k_detail
+}
+val Kind.short: String get() = when (this) { Kind.OPENING -> tr("Apertura", "Opening"); Kind.DETAIL -> tr("Altro", "Other"); else -> label }

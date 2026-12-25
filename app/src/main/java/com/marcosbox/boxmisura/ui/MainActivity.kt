@@ -1,6 +1,5 @@
 package com.marcosbox.boxmisura.ui
 
-import android.app.AlertDialog
 import android.content.ActivityNotFoundException
 import android.content.ClipData
 import android.content.Intent
@@ -11,16 +10,18 @@ import android.os.Bundle
 import android.provider.MediaStore
 import android.provider.OpenableColumns
 import android.text.format.DateUtils
+import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
 import android.widget.ImageView
 import android.widget.LinearLayout
+import android.widget.ProgressBar
 import android.widget.ScrollView
-import com.marcosbox.boxmisura.BuildConfig
 import com.marcosbox.boxmisura.FilesProvider
 import com.marcosbox.boxmisura.Images
 import com.marcosbox.boxmisura.R
 import com.marcosbox.boxmisura.Store
+import com.marcosbox.boxmisura.core.num
 import com.marcosbox.boxmisura.core.tr
 import java.io.BufferedInputStream
 import java.io.File
@@ -40,23 +41,23 @@ class MainActivity : BaseActivity() {
         shot = state?.getString("shot")
         ui = Ui(this)
         val header = ui.row(
-            ImageView(this).apply { setImageResource(R.mipmap.ic_launcher); layoutParams = ui.lp(ui.dp(40), ui.dp(40), l = 12) },
-            ui.column(ui.text("BoxMisura", 20f, bold = true), ui.text(tr("Misura facciate da una foto", "Measure facades from a photo"), 13f, ui.muted))
-                .apply { layoutParams = ui.lp(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f, l = 12) },
+            ImageView(this).apply { setImageResource(R.drawable.ic_mark); layoutParams = ui.lp(ui.dp(44), ui.dp(44), l = 14) },
+            ui.text("BoxMisura", 22f, bold = true).apply { layoutParams = ui.lp(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f, l = 10) },
             ui.icon(R.drawable.ic_more, "Menu") { menu() },
-        ).apply { setPadding(0, ui.dp(8), ui.dp(4), ui.dp(8)) }
-        val body = ui.column().apply { setPadding(ui.dp(16), ui.dp(4), ui.dp(16), ui.dp(24)) }
-        val half = { v: View, r: Int -> v.apply { layoutParams = ui.lp(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f, r = r) } }
-        body.addView(ui.row(
-            half(ui.button(tr("Scatta una foto", "Take a photo"), primary = true) { camera() }, 8),
-            half(ui.button(tr("Dalla galleria", "From gallery")) { pick("image/*", PHOTO) }, 0),
-        ))
-        busy = ui.note(tr("Preparo la foto…", "Preparing the photo…"), ui.accent).apply { visibility = View.GONE }
-        body.addView(busy)
-        list = ui.column()
-        body.addView(list)
-        val scroll = ScrollView(this).apply { addView(body); layoutParams = ui.lp(h = 0, weight = 1f) }
-        ui.setContent(ui.column(header, scroll), ui.bg)
+        ).apply { setPadding(0, ui.dp(8), ui.dp(6), ui.dp(8)) }
+        busy = ui.row(ProgressBar(this).apply { layoutParams = ui.lp(ui.dp(24), ui.dp(24), r = 12) }, ui.text(tr("Preparo la foto…", "Preparing the photo…"), 15f)).apply {
+            gravity = Gravity.CENTER
+            setPadding(0, ui.dp(10), 0, 0)
+            visibility = View.GONE
+        }
+        list = ui.column().apply { setPadding(ui.dp(16), ui.dp(4), ui.dp(16), ui.dp(24)) }
+        val scroll = ScrollView(this).apply { addView(list); layoutParams = ui.lp(h = 0, weight = 1f) }
+        // Le due azioni principali restano in basso, dove arriva il pollice.
+        val bar = ui.row(
+            ui.iconButton(R.drawable.ic_camera, tr("Scatta una foto", "Take a photo"), primary = true) { camera() }.apply { layoutParams = ui.lp(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1.35f, r = 8) },
+            ui.iconButton(R.drawable.ic_gallery, tr("Galleria", "Gallery")) { pick("image/*", PHOTO) }.apply { layoutParams = ui.lp(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f) },
+        ).apply { setPadding(ui.dp(16), ui.dp(10), ui.dp(16), ui.dp(12)) }
+        ui.setContent(ui.column(header, scroll, busy, bar), ui.bg)
         if (state == null) receive(intent)
     }
 
@@ -79,75 +80,69 @@ class MainActivity : BaseActivity() {
         list.removeAllViews()
         val all = Store.list()
         if (all.isEmpty()) {
-            list.addView(ui.section(tr("Come funziona", "How it works")))
-            listOf(
-                tr("Fotografa la facciata il più possibile di fronte, con l'obiettivo normale e senza tagliare gli angoli.", "Photograph the facade as square-on as you can, with the normal lens and without cropping its corners."),
-                tr("Tocca i 4 angoli di un rettangolo sulla facciata.", "Tap the 4 corners of a rectangle on the facade."),
-                tr("Scrivi due misure prese sul posto, una orizzontale e una verticale.", "Type two lengths taken on site, one horizontal and one vertical."),
-                tr("Disegna facciata, finestre, porte e balconi: dimensioni e superfici escono da sole.", "Draw the facade, windows, doors and balconies: sizes and areas come out by themselves."),
-            ).forEachIndexed { i, s ->
-                list.addView(ui.row(ui.text("${i + 1}", 18f, ui.accent, bold = true).apply { layoutParams = ui.lp(ui.dp(28)) },
-                    ui.text(s, 15f).apply { layoutParams = ui.lp(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f) }).apply { layoutParams = ui.lp(l = 4, b = 12) })
-            }
-            list.addView(ui.button(tr("Prova con un esempio", "Try an example")) { example() })
+            list.addView(ElevationView(ui).apply { layoutParams = ui.lp(h = ui.dp(250), t = 8) })
+            list.addView(ui.text(tr("Fotografa una facciata, scrivi due misure e ottieni tutte le altre", "Photograph a facade, type two lengths and get all the others"), 22f, bold = true).apply { layoutParams = ui.lp(l = 4, t = 18, r = 4) })
+            list.addView(ui.text(tr("Finestre, porte e balconi li cerca l'app. Superfici e dimensioni si esportano in PDF, DXF e CSV.", "The app looks for windows, doors and balconies. Areas and sizes export to PDF, DXF and CSV."), 16f, ui.muted).apply { layoutParams = ui.lp(l = 4, t = 8, r = 4, b = 16) })
+            list.addView(ui.iconButton(R.drawable.ic_building, tr("Prova con un esempio", "Try an example")) { example() })
+            list.addView(ui.iconButton(R.drawable.ic_help, tr("Come funziona", "How it works")) { info(InfoActivity.GUIDE) }.apply { layoutParams = ui.lp(t = 8) })
             return
         }
-        list.addView(ui.section(tr("I tuoi progetti", "Your projects")))
-        for (e in all) {
-            val img = ImageView(this).apply {
-                scaleType = ImageView.ScaleType.CENTER_CROP
-                BitmapFactory.decodeFile(Store.thumb(e.id).path)?.let { setImageBitmap(it) }
-                background = ui.shape(ui.line, 8)
-                clipToOutline = true
-                layoutParams = ui.lp(ui.dp(84), ui.dp(64), r = 12)
-            }
-            val n = e.project.items.size
-            val info = "$n ${if (n == 1) tr("elemento", "element") else tr("elementi", "elements")}, ${DateUtils.getRelativeTimeSpanString(e.modified, System.currentTimeMillis(), DateUtils.MINUTE_IN_MILLIS)}"
-            val texts = ui.column(ui.oneLine(ui.text(e.project.name, 16f, bold = true)), ui.oneLine(ui.text(info, 14f, ui.muted)))
-                .apply { layoutParams = ui.lp(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f) }
-            list.addView(ui.row(img, texts, ui.icon(R.drawable.ic_more, "${tr("Azioni per", "Actions for")} ${e.project.name}") { actions(e) }).apply {
-                background = ui.ripple(ui.shape(ui.surface, 12, ui.line))
-                setPadding(ui.dp(10), ui.dp(10), ui.dp(2), ui.dp(10))
-                layoutParams = ui.lp(b = 8)
-                setOnClickListener { edit(e.id) }
-            })
+        all.forEach { list.addView(card(it)) }
+    }
+
+    /** Scheda di un progetto: la foto, e sotto il nome e la superficie netta. */
+    private fun card(e: Store.Entry): View {
+        val img = ImageView(this).apply {
+            scaleType = ImageView.ScaleType.CENTER_CROP
+            BitmapFactory.decodeFile(Store.thumb(e.id).path)?.let { setImageBitmap(it) }
+            setBackgroundColor(ui.line)
+            layoutParams = ui.lp(h = ui.dp(150))
+        }
+        val n = e.project.items.size
+        val when_ = DateUtils.getRelativeTimeSpanString(e.modified, System.currentTimeMillis(), DateUtils.MINUTE_IN_MILLIS)
+        val count = if (n == 0) tr("Da misurare", "To be measured") else "$n ${if (n == 1) tr("elemento", "element") else tr("elementi", "elements")}"
+        val texts = ui.column(ui.oneLine(ui.text(e.project.name, 17f, bold = true)), ui.oneLine(ui.text("$count, $when_", 14f, ui.muted)))
+            .apply { layoutParams = ui.lp(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f, r = 8) }
+        val net = e.project.solve()?.takeIf { it.scaled }?.let { e.project.totals(it).net }?.takeIf { it > 0 }
+        val row = ui.row(texts)
+        if (net != null) row.addView(ui.figure("${num(net)} m²", 21f, ui.accent))
+        row.addView(ui.icon(R.drawable.ic_more, "${tr("Azioni per", "Actions for")} ${e.project.name}", ui.muted) { actions(e) })
+        row.setPadding(ui.dp(14), ui.dp(8), ui.dp(2), ui.dp(8))
+        return ui.column(img, row).apply {
+            background = ui.shape(ui.surface, 18)
+            foreground = ui.ripple(null, 18)
+            clipToOutline = true
+            isFocusable = true
+            contentDescription = e.project.name
+            layoutParams = ui.lp(b = 14)
+            setOnClickListener { edit(e.id) }
         }
     }
 
-    private fun actions(e: Store.Entry) {
-        val items = arrayOf(tr("Rinomina", "Rename"), tr("Elimina", "Delete"))
-        AlertDialog.Builder(this).setTitle(e.project.name).setItems(items) { _, i ->
-            if (i == 0) ui.askText(tr("Nome del progetto", "Project name"), e.project.name) { Store.save(e.id, e.project.copy(name = it)); refresh() }
-            else ui.confirm(tr("Eliminare il progetto?", "Delete the project?"), "${e.project.name}: ${tr("la foto e le misure non si potranno recuperare.", "the photo and the measurements cannot be recovered.")}", tr("Elimina", "Delete")) { Store.delete(e.id); refresh() }
-        }.show()
-    }
+    private fun actions(e: Store.Entry) = ui.sheet(e.project.name, listOf(
+        Row(R.drawable.ic_edit, tr("Rinomina", "Rename")) { ui.askText(tr("Nome del progetto", "Project name"), e.project.name) { Store.save(e.id, e.project.copy(name = it)); refresh() } },
+        Row(R.drawable.ic_delete, tr("Elimina", "Delete"), danger = true) {
+            ui.confirm(tr("Eliminare il progetto?", "Delete the project?"), "${e.project.name}: ${tr("la foto e le misure non si potranno recuperare.", "the photo and the measurements cannot be recovered.")}", tr("Elimina", "Delete")) { Store.delete(e.id); refresh() }
+        },
+    ))
 
-    private fun menu() {
-        val items = arrayListOf<Pair<String, () -> Unit>>(
-            tr("Apri un progetto (.boxmisura)", "Open a project (.boxmisura)") to { pick("*/*", PROJECT) },
-            tr("Apri l'esempio", "Open the example") to { example() },
-            tr("Tema", "Theme") to { theme() },
-            tr("Informativa sulla privacy", "Privacy policy") to { web("https://github.com/marcogiannini/boxmisura-android/blob/main/PRIVACY.md") },
-            tr("Sito di Marco's Box", "Marco's Box website") to { web("https://www.marcosbox.com") },
-        )
-        if (BuildConfig.DONATE) items += tr("Sostieni BoxMisura", "Support BoxMisura") to { web("https://ko-fi.com/marcosbox") }
-        AlertDialog.Builder(this).setTitle("BoxMisura ${BuildConfig.VERSION_NAME}").setItems(items.map { it.first }.toTypedArray()) { _, i -> items[i].second() }.show()
-    }
+    private fun menu() = ui.sheet("BoxMisura", listOf(
+        Row(R.drawable.ic_folder, tr("Apri un progetto", "Open a project"), tr("File .boxmisura, anche dal computer", ".boxmisura file, also from a computer")) { pick("*/*", PROJECT) },
+        Row(R.drawable.ic_building, tr("Apri l'esempio", "Open the example")) { example() },
+        Row(R.drawable.ic_help, tr("Come funziona", "How it works")) { info(InfoActivity.GUIDE) },
+        Row(R.drawable.ic_theme, tr("Tema", "Theme"), themes.first { it.first == Store.theme }.second) { theme() },
+        Row(R.drawable.ic_info, tr("Autore e informazioni", "Author and information")) { info(InfoActivity.ABOUT) },
+    ))
 
-    private fun theme() {
-        val v = listOf("dark" to tr("Scuro", "Dark"), "light" to tr("Chiaro", "Light"), "system" to tr("Come il telefono", "Same as phone"))
-        AlertDialog.Builder(this).setTitle(tr("Tema", "Theme")).setSingleChoiceItems(v.map { it.second }.toTypedArray(), v.indexOfFirst { it.first == Store.theme }) { d, i ->
-            d.dismiss()
-            Store.theme = v[i].first
-            recreate()
-        }.show()
-    }
+    private val themes get() = listOf("dark" to tr("Scuro", "Dark"), "light" to tr("Chiaro", "Light"), "system" to tr("Come il telefono", "Same as phone"))
 
-    private fun web(url: String) = start(Intent(Intent.ACTION_VIEW, Uri.parse(url)), 0)
+    private fun theme() = ui.sheet(tr("Tema", "Theme"), themes.map { (k, l) -> Row(R.drawable.ic_theme, l, on = k == Store.theme) { if (Store.theme != k) { Store.theme = k; recreate() } } })
+
+    private fun info(page: String) = startActivity(Intent(this, InfoActivity::class.java).putExtra("page", page))
 
     private fun start(i: Intent, code: Int) {
         try {
-            if (code == 0) startActivity(i) else startActivityForResult(i, code)
+            startActivityForResult(i, code)
         } catch (e: ActivityNotFoundException) {
             ui.toast(tr("Nessuna app disponibile per questa azione.", "No app can do this."))
         }
