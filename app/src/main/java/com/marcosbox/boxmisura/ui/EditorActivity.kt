@@ -324,10 +324,12 @@ class EditorActivity : BaseActivity() {
             .forEach { (s, l) ->
                 // Tutti e quattro i passi sempre visibili, anche sui telefoni stretti.
                 tabs.addView(ui.oneLine(ui.chip(l, s == step, ui.accent, enabled(s)) { go(s) }).apply {
-                    textSize = 13f
+                    // L'altezza è fissa perché la riga singola la ridurrebbe; il testo si adatta alla larghezza.
+                    ellipsize = null
+                    setAutoSizeTextTypeUniformWithConfiguration(9, 14, 1, android.util.TypedValue.COMPLEX_UNIT_SP)
                     minWidth = 0
                     setPadding(ui.dp(4), 0, ui.dp(4), 0)
-                    layoutParams = ui.lp(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f, r = 6)
+                    layoutParams = ui.lp(0, ui.dp(44), 1f, r = 6)
                 })
             }
         panel.removeAllViews()
