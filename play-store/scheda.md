@@ -13,12 +13,14 @@ BoxMisura: facciate da foto
 
 **Descrizione breve**
 
-Misura dimensioni e superfici di una facciata partendo da una foto
+Raddrizza la foto di una facciata e misura finestre, porte e superfici
 
 **Descrizione completa**
 
 ```
-BoxMisura raddrizza la foto di una facciata e ne ricava dimensioni e superfici. È pensata per geometri, architetti, imprese e artigiani.
+Fotografa una facciata, anche di sbieco: BoxMisura la raddrizza, trova finestre, porte e balconi e calcola dimensioni e superfici. Ti bastano due misure prese sul posto.
+
+È pensata per geometri, architetti, imprese e artigiani.
 
 COME FUNZIONA
 • Fotografa la facciata o scegli una foto dalla galleria
@@ -54,12 +56,14 @@ BoxMisura: measure facades
 
 **Descrizione breve**
 
-Measure the size and area of a building facade from a photo
+Straighten a facade photo and measure its windows, doors and areas
 
 **Descrizione completa**
 
 ```
-BoxMisura straightens a photo of a building facade and works out its sizes and areas. Made for surveyors, architects, builders and tradespeople.
+Photograph a facade, even at an angle: BoxMisura straightens it, finds windows, doors and balconies and works out sizes and areas. All you need is two lengths taken on site.
+
+Made for surveyors, architects, builders and tradespeople.
 
 HOW IT WORKS
 • Photograph the facade or pick a photo from your gallery

@@ -1,14 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Marchio senza sfondo, per l'intestazione. Creata da tools/icona.py. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
-    android:width="108dp" android:height="108dp" android:viewportWidth="68" android:viewportHeight="68">
-  <group android:translateX="-21" android:translateY="-23">
-    <path android:fillColor="#FFFF8A1F" android:pathData="M34.24,37.30L55.20,49.40L55.20,74.00L34.24,61.90Z" />
-    <path android:fillColor="#FFC2410C" android:pathData="M55.20,49.40L76.16,37.30L76.16,61.90L55.20,74.00Z" />
-    <path android:fillColor="#FFFFB061" android:pathData="M55.20,25.20L76.16,37.30L55.20,49.40L34.24,37.30Z" />
-    <path android:fillColor="#FFFFE3C2" android:pathData="M47.24,29.80L68.19,41.90L63.16,44.80L42.21,32.70Z" />
-    <path android:fillColor="#FFFFE3C2" android:pathData="M63.16,44.80L68.19,41.90L68.19,49.28L63.16,52.18Z" />
-    <path android:fillColor="#FF16181D" android:pathData="M37.39,42.56L43.04,45.83L43.04,52.47L37.39,49.20ZM46.40,47.76L52.06,51.03L52.06,57.67L46.40,54.40ZM37.39,52.40L43.04,55.67L43.04,62.31L37.39,59.04ZM46.40,57.60L52.06,60.87L52.06,72.19L46.40,68.92Z" />
-    <path android:strokeColor="@color/ink" android:strokeWidth="2.9" android:strokeLineCap="round" android:pathData="M34.24,68.80L55.20,80.90M32.98,72.40L35.50,65.20M53.94,84.50L56.46,77.30" />
+    android:width="108dp" android:height="108dp" android:viewportWidth="52" android:viewportHeight="52">
+  <group android:translateX="-28" android:translateY="-28">
+    <path android:fillColor="#FFFF8A1F" android:pathData="M39.38,42.82L68.62,36.80L68.62,71.20L39.38,66.04Z" />
+    <path android:fillColor="#FF16181D" android:pathData="M43.47,45.69L48.44,44.96L48.44,51.63L43.47,51.89ZM51.66,44.48L56.63,43.74L56.63,51.19L51.66,51.46ZM59.85,43.26L64.82,42.52L64.82,50.76L59.85,51.02ZM43.47,55.36L48.44,55.36L48.44,62.04L43.47,61.56ZM59.85,55.37L64.82,55.37L64.82,63.61L59.85,63.13Z" />
+    <path android:fillColor="#FFFFE3C2" android:pathData="M51.66,55.92L56.63,55.97L56.63,69.08L51.66,68.21Z" />
+    <path android:strokeColor="@color/ink" android:strokeWidth="3.44" android:strokeLineCap="round" android:strokeLineJoin="round" android:pathData="M40.24,31.64L31.64,31.64L31.64,40.24M67.76,31.64L76.36,31.64L76.36,40.24M67.76,76.36L76.36,76.36L76.36,67.76M40.24,76.36L31.64,76.36L31.64,67.76" />
   </group>
 </vector>

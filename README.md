@@ -1,6 +1,10 @@
+<p align="center"><img src="play-store/icona-play.png" width="128" alt="BoxMisura"></p>
+
 <h1 align="center">BoxMisura per Android</h1>
 
-**Misura superfici e dimensioni di una facciata a partire da una foto.** È la versione per telefono di [BoxMisura](https://github.com/marcogiannini/boxmisura) per Windows, macOS e Linux: i progetti `.boxmisura` si aprono su entrambi, così puoi iniziare sul posto e finire al computer.
+**Fotografa una facciata, scrivi due misure e ottieni tutte le altre.** BoxMisura raddrizza la foto, trova finestre, porte e balconi e calcola superfici lorde e nette. Funziona tutto sul telefono, senza Internet e senza permessi.
+
+È la versione per telefono di [BoxMisura](https://github.com/marcogiannini/boxmisura) per Windows, macOS e Linux: i progetti `.boxmisura` si aprono su entrambi, così puoi iniziare sul posto e finire al computer.
 
 Creato da **Marco Giannini** – [Marco's Box](https://www.marcosbox.com) · [info@marcosbox.com](mailto:info@marcosbox.com)
 
