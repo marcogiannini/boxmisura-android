@@ -1,3 +1,6 @@
+# Firma: servono i segreti ANDROID_KEYSTORE_BASE64, ANDROID_KEYSTORE_PASSWORD, ANDROID_KEY_ALIAS e ANDROID_KEY_PASSWORD.
+# Senza, l'APK è firmato con la chiave di prova, resta tra gli artefatti e la Release non viene pubblicata.
+# Nuova versione: cambia versionName e versionCode in app/build.gradle.kts e aggiungi .github/release-notes/vX.Y.Z.md.
 name: Build e release
 
 on:

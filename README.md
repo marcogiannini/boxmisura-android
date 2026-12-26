@@ -46,12 +46,6 @@ Il modello è addestrato con [CMP Facade Database](https://cmp.felk.cvut.cz/~tyl
 
 A ogni push su `main` GitHub Actions esegue i test, compila l'APK e prova l'app su tre emulatori: le schermate sono negli artefatti della build.
 
-### Firma dell'APK
-
-La Release viene pubblicata solo se nel repository ci sono i segreti `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS` e `ANDROID_KEY_PASSWORD`, gli stessi delle altre app. Senza, l'APK è firmato con la chiave di prova e resta tra gli artefatti.
-
-Per una nuova versione: cambia `versionName` e `versionCode` in `app/build.gradle.kts` e aggiungi le note in `.github/release-notes/vX.Y.Z.md`.
-
 La variante `play` è per il Google Play Store e non contiene il link per le donazioni.
 
 ## Licenza
