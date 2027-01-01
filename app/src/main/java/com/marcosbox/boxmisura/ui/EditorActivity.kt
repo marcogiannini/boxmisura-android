@@ -5,8 +5,10 @@ import android.content.ClipData
 import android.content.Intent
 import android.content.res.Configuration
 import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.net.Uri
 import android.os.Bundle
+import android.provider.MediaStore
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
@@ -21,6 +23,9 @@ import com.marcosbox.boxmisura.FilesProvider
 import com.marcosbox.boxmisura.Images
 import com.marcosbox.boxmisura.R
 import com.marcosbox.boxmisura.Store
+import com.marcosbox.boxmisura.core.Basis
+import com.marcosbox.boxmisura.core.Building
+import com.marcosbox.boxmisura.core.Cost
 import com.marcosbox.boxmisura.core.Detect
 import com.marcosbox.boxmisura.core.Export
 import com.marcosbox.boxmisura.core.FocalSource
@@ -38,6 +43,7 @@ import com.marcosbox.boxmisura.core.Shape
 import com.marcosbox.boxmisura.core.num
 import com.marcosbox.boxmisura.core.tr
 import java.io.File
+import java.io.InputStream
 import java.io.OutputStream
 import java.util.concurrent.Executors
 import kotlin.math.abs
@@ -48,6 +54,7 @@ class EditorActivity : BaseActivity() {
     private lateinit var id: String
     private lateinit var canvas: CanvasView
     private lateinit var title: TextView
+    private lateinit var subtitle: TextView
     private lateinit var tabs: FrameLayout
     private lateinit var panel: LinearLayout
     private lateinit var footer: LinearLayout
@@ -57,12 +64,17 @@ class EditorActivity : BaseActivity() {
     private lateinit var redoButton: ImageButton
     private val io = Executors.newSingleThreadExecutor()
 
+    /** Tutto il progetto; [project] è il prospetto che si sta guardando. */
+    private lateinit var building: Building
+    private var index = 0
     lateinit var project: Project; private set
     var plane: Plane? = null; private set
     /** Ultima versione conclusa, quella salvata: serve per «Annulla». */
     private lateinit var last: Project
-    private val undo = ArrayList<Project>()
-    private val redo = ArrayList<Project>()
+    /** Ogni prospetto ha la sua storia, riconosciuta dal nome della foto. */
+    private val history = HashMap<String, Pair<ArrayList<Project>, ArrayList<Project>>>()
+    private val undo get() = history.getOrPut(project.photo) { ArrayList<Project>() to ArrayList() }.first
+    private val redo get() = history.getOrPut(project.photo) { ArrayList<Project>() to ArrayList() }.second
 
     var step = Step.PLANE; private set
     var tool = Tool.SELECT; private set
@@ -76,6 +88,13 @@ class EditorActivity : BaseActivity() {
     private var threshold = Detect.DEFAULT_SCORE
     private var searching = false
 
+    /** Copie in fila di un elemento, mostrate in anteprima sulla foto. */
+    private data class Repeat(val index: Int, val nx: Int, val dx: Double, val left: Boolean, val ny: Int, val dy: Double, val up: Boolean)
+    private var repeat: Repeat? = null
+    var copies: List<Item> = emptyList(); private set
+    /** Nome del file in cui la fotocamera scrive: sopravvive se il sistema chiude l'app nel frattempo. */
+    private var shot: String? = null
+
     @Volatile var bitmap: Bitmap? = null; private set
     var flatView = false; private set
     var flat: Rectified? = null; private set
@@ -87,11 +106,14 @@ class EditorActivity : BaseActivity() {
         ui = Ui(this)
         id = intent.getStringExtra("id") ?: return finish()
         try {
-            project = Store.load(id)
+            building = Store.load(id)
         } catch (e: Exception) {
             ui.toast(tr("Il progetto non si apre.", "The project cannot be opened."))
             return finish()
         }
+        shot = state?.getString("shot")
+        index = (state?.getInt("sheet") ?: 0).coerceIn(building.sheets.indices)
+        project = building.sheets[index]
         last = project
         plane = project.solve()
         canvas = CanvasView(this)
@@ -100,10 +122,16 @@ class EditorActivity : BaseActivity() {
         build()
         val saved = state?.getInt("step", -1) ?: -1
         go(if (saved in Step.values().indices && enabled(Step.values()[saved])) Step.values()[saved] else firstStep())
+        loadPhoto()
+    }
+
+    private fun loadPhoto() {
+        val p = project
         io.execute {
-            val r = runCatching { Images.load(Store.photo(id, project), Images.DISPLAY) }
+            val r = runCatching { Images.load(Store.photo(id, p), Images.DISPLAY) }
             runOnUiThread {
-                if (isDestroyed) return@runOnUiThread
+                // Nel frattempo si può essere passati a un altro prospetto.
+                if (isDestroyed || project.photo != p.photo) return@runOnUiThread
                 bitmap = r.getOrNull()
                 if (bitmap == null) {
                     ui.toast(if (r.exceptionOrNull() is OutOfMemoryError) tr("La foto è troppo grande per la memoria del telefono.", "The photo is too large for this phone's memory.") else tr("La foto del progetto non si apre.", "The project's photo cannot be opened."))
@@ -116,6 +144,8 @@ class EditorActivity : BaseActivity() {
     override fun onSaveInstanceState(out: Bundle) {
         super.onSaveInstanceState(out)
         out.putInt("step", step.ordinal)
+        out.putInt("sheet", index)
+        out.putString("shot", shot)
     }
 
     override fun onConfigurationChanged(c: Configuration) {
@@ -132,15 +162,19 @@ class EditorActivity : BaseActivity() {
     /** In verticale i comandi stanno sotto la foto, in orizzontale di fianco. */
     private fun build() {
         for (v in listOf(canvas, panel, footer)) (v.parent as? ViewGroup)?.removeView(v)
-        title = ui.oneLine(ui.text(project.name, 18f, bold = true)).apply {
-            layoutParams = ui.lp(0, ui.dp(48), 1f, l = 4)
+        title = ui.oneLine(ui.text("", 17f, bold = true))
+        subtitle = ui.oneLine(ui.text("", 13.5f, ui.accent))
+        val names = ui.column(title, subtitle).apply {
+            layoutParams = ui.lp(0, ui.dp(50), 1f, l = 4)
             gravity = Gravity.CENTER_VERTICAL
-            contentDescription = "${project.name}, ${tr("rinomina", "rename")}"
-            setOnClickListener { rename() }
+            background = ui.ripple(null, 10)
+            isFocusable = true
+            setOnClickListener { sheets() }
         }
+        names()
         undoButton = ui.icon(R.drawable.ic_undo, tr("Annulla", "Undo")) { step(undo, redo) }
         redoButton = ui.icon(R.drawable.ic_redo, tr("Ripeti", "Redo")) { step(redo, undo) }
-        val header = ui.row(ui.icon(R.drawable.ic_back, tr("Indietro", "Back")) { onBackPressed() }, title, undoButton, redoButton, ui.icon(R.drawable.ic_more, "Menu") { menu() })
+        val header = ui.row(ui.icon(R.drawable.ic_back, tr("Indietro", "Back")) { onBackPressed() }, names, undoButton, redoButton, ui.icon(R.drawable.ic_more, "Menu") { menu() })
         tabs = FrameLayout(this)
         // Foto originale o raddrizzata: l'interruttore sta sulla foto, perché cambia quello che si vede lì.
         viewSwitch = ui.row().apply { background = ui.shape(0xE61C1F25.toInt(), 22); setPadding(ui.dp(4), ui.dp(4), ui.dp(4), ui.dp(4)) }
@@ -165,20 +199,110 @@ class EditorActivity : BaseActivity() {
         ui.setContent(root, ui.bg)
     }
 
-    private fun rename() = ui.askText(tr("Nome del progetto", "Project name"), project.name) { change(project.copy(name = it)); title.text = it }
+    /** Nome del progetto e, sotto, il prospetto che si sta guardando. */
+    private fun names() {
+        title.text = building.title
+        subtitle.text = "${project.name}${if (building.sheets.size > 1) " (${index + 1}/${building.sheets.size})" else ""}  ▾"
+        subtitle.contentDescription = "${project.name}, ${tr("scegli o aggiungi un prospetto", "choose or add an elevation")}"
+    }
+
+    private fun rename() = ui.askText(tr("Nome del progetto", "Project name"), building.title) { edit(building.copy(title = it)) }
+
+    // Prospetti.
+
+    private fun sheets() {
+        val rows = building.sheets.mapIndexed { i, p ->
+            val net = p.solve()?.takeIf { it.scaled }?.let { p.totals(it).net }?.takeIf { it > 0 }
+            Row(R.drawable.ic_k_facade, p.name, net?.let { "${num(it)} m²" } ?: tr("Da misurare", "To be measured"), on = i == index) { if (i != index) show(i) }
+        } + listOf(
+            Row(R.drawable.ic_plus, tr("Aggiungi un prospetto", "Add an elevation"), tr("La foto di un altro lato dell'edificio", "The photo of another side of the building")) { addSheet() },
+            Row(R.drawable.ic_edit, tr("Rinomina questo prospetto", "Rename this elevation")) { ui.askText(tr("Nome del prospetto", "Elevation name"), project.name) { change(project.copy(name = it)); names() } },
+        ) + if (building.sheets.size > 1) listOf(Row(R.drawable.ic_delete, tr("Elimina questo prospetto", "Delete this elevation"), danger = true) { removeSheet() }) else emptyList()
+        ui.sheet(tr("Prospetti dell'edificio", "Elevations of the building"), rows)
+    }
+
+    private fun show(i: Int) {
+        index = i
+        project = building.sheets[i]
+        last = project
+        plane = project.solve()
+        bitmap = null
+        flat = null
+        flatBitmap = null
+        flatKey = null
+        flatView = false
+        selected = null
+        kind = Kind.FACADE
+        names()
+        canvas.reset()
+        go(if (enabled(step)) step else firstStep())
+        loadPhoto()
+    }
+
+    private fun addSheet() = ui.sheet(tr("Aggiungi un prospetto", "Add an elevation"), listOf(
+        Row(R.drawable.ic_camera, tr("Scatta una foto", "Take a photo")) {
+            val f = File(FilesProvider.dir(this), "scatto-${System.currentTimeMillis()}.jpg")
+            f.createNewFile()
+            shot = f.name
+            val uri = FilesProvider.uri(this, f)
+            start(Intent(MediaStore.ACTION_IMAGE_CAPTURE).putExtra(MediaStore.EXTRA_OUTPUT, uri)
+                .addFlags(Intent.FLAG_GRANT_WRITE_URI_PERMISSION or Intent.FLAG_GRANT_READ_URI_PERMISSION).apply { clipData = ClipData.newRawUri("", uri) }, CAMERA)
+        },
+        Row(R.drawable.ic_gallery, tr("Scegli dalla galleria", "Choose from the gallery")) { pick(PHOTO) },
+    ))
+
+    private fun pick(code: Int) = start(Intent(Intent.ACTION_GET_CONTENT).setType("image/*").addCategory(Intent.CATEGORY_OPENABLE), code)
+
+    private fun start(i: Intent, code: Int) {
+        try {
+            startActivityForResult(i, code)
+        } catch (e: ActivityNotFoundException) {
+            ui.toast(tr("Nessuna app disponibile per questa azione.", "No app can do this."))
+        }
+    }
+
+    private fun newSheet(after: () -> Unit = {}, input: () -> InputStream) {
+        ui.toast(tr("Preparo la foto…", "Preparing the photo…"))
+        val name = building.nextSheet()
+        io.execute {
+            val r = runCatching { Images.addSheet(id, input(), name) }
+            after()
+            runOnUiThread {
+                if (isDestroyed) return@runOnUiThread
+                r.onSuccess { p ->
+                    building = building.copy(sheets = building.sheets + p.copy(minOpening = project.minOpening, reveal = project.reveal))
+                    save()
+                    show(building.sheets.size - 1)
+                }.onFailure { ui.toast(it.message ?: tr("Non riesco ad aprire il file.", "The file cannot be opened.")) }
+            }
+        }
+    }
+
+    private fun removeSheet() = ui.confirm(tr("Eliminare il prospetto?", "Delete the elevation?"), "${project.name}: ${tr("la foto e le misure non si potranno recuperare.", "its photo and measurements cannot be recovered.")}", tr("Elimina", "Delete")) {
+        val gone = Store.photo(id, project)
+        history.remove(project.photo)
+        building = building.copy(sheets = building.sheets.filterIndexed { i, _ -> i != index })
+        show(index.coerceAtMost(building.sheets.size - 1))
+        save()
+        val first = building.sheets[0]
+        io.execute { runCatching { gone.delete(); Images.thumbnail(Store.photo(id, first), Store.thumb(id)) } }
+    }
+
+    /** Cambia i dati comuni: nome, committente, computo. */
+    private fun edit(b: Building) { building = b; save(); names(); refresh() }
 
     private fun menu() {
-        val rows = arrayListOf(Row(R.drawable.ic_edit, tr("Rinomina il progetto", "Rename the project")) { rename() })
+        val rows = arrayListOf(Row(R.drawable.ic_edit, tr("Rinomina il progetto", "Rename the project")) { rename() }, Row(R.drawable.ic_k_facade, tr("Prospetti dell'edificio", "Elevations of the building"), tr("Aggiungi, scegli, rinomina", "Add, choose, rename")) { sheets() })
         if (enabled(Step.RESULTS)) rows += Row(R.drawable.ic_share, tr("Condividi o salva", "Share or save"), "PDF, DXF, CSV, PNG") { export() }
         rows += Row(R.drawable.ic_distance, tr("Distanza di scatto", "Shooting distance"), if (project.distance > 0) "${num(project.distance)} m" else tr("Serve solo per le parti sporgenti", "Only needed for projecting parts")) { askDistance() }
         rows += Row(R.drawable.ic_help, tr("Come funziona", "How it works")) { startActivity(Intent(this, InfoActivity::class.java).putExtra("page", InfoActivity.GUIDE)) }
         rows += Row(R.drawable.ic_info, tr("Autore e informazioni", "Author and information")) { startActivity(Intent(this, InfoActivity::class.java).putExtra("page", InfoActivity.ABOUT)) }
-        ui.sheet(project.name, rows)
+        ui.sheet(building.title, rows)
     }
 
     @Deprecated("Deprecated in Java")
     override fun onBackPressed() {
-        if (proposals != null) { proposals = null; refresh() } else finish()
+        if (repeat != null) { repeat = null; refresh() } else if (proposals != null) { proposals = null; refresh() } else finish()
     }
 
     // Modifiche, annulla e salvataggio.
@@ -209,10 +333,11 @@ class EditorActivity : BaseActivity() {
         to += project
         last = p
         live(p)
-        title.text = p.name
+        names()
         selected = null
         draft.clear()
         proposals = null
+        repeat = null
         save()
         if (enabled(step)) refresh() else go(firstStep())
     }
@@ -221,8 +346,9 @@ class EditorActivity : BaseActivity() {
     private fun <T> ArrayList<T>.removeLastOrNull2(): T? = if (isEmpty()) null else removeAt(size - 1)
 
     private fun save() {
-        val p = project
-        io.execute { runCatching { Store.save(id, p) }.onFailure { runOnUiThread { ui.toast(tr("Non riesco a salvare: controlla lo spazio libero.", "Cannot save: check the free space.")) } } }
+        building = building.copy(sheets = building.sheets.mapIndexed { i, s -> if (i == index) project else s })
+        val b = building
+        io.execute { runCatching { Store.save(id, b) }.onFailure { runOnUiThread { ui.toast(tr("Non riesco a salvare: controlla lo spazio libero.", "Cannot save: check the free space.")) } } }
     }
 
     // Passi.
@@ -240,6 +366,7 @@ class EditorActivity : BaseActivity() {
         step = s
         draft.clear()
         proposals = null
+        repeat = null
         tool = Tool.SELECT
         if (s < Step.ITEMS) selected = null
         if (s <= Step.SCALE) flatView = false
@@ -249,7 +376,7 @@ class EditorActivity : BaseActivity() {
         (panel.parent as? ScrollView)?.scrollTo(0, 0)
     }
 
-    fun select(i: Int?) { selected = i; refresh() }
+    fun select(i: Int?) { if (repeat == null) { selected = i; refresh() } }
 
     /** La vista ha messo un punto; [closes] indica che è tornato sul primo. */
     fun placed(q: P, closes: Boolean) {
@@ -314,6 +441,47 @@ class EditorActivity : BaseActivity() {
         tool = Tool.SELECT
         selected = project.items.size
         change(project.copy(items = project.items + it.copy(name = project.nextName(it.kind, it.shape), pts = pts)))
+    }
+
+    /** Prepara le copie in fila, con il passo degli elementi uguali già disegnati. */
+    private fun startRepeat(i: Int) {
+        val pl = plane ?: return
+        val (dx, dy) = project.pitch(pl, i) ?: return
+        val r = Repeat(i, 3, dx, false, 0, dy, false)
+        // Se a destra non c'è posto si parte verso sinistra.
+        repeat = if (copiesOf(r).isEmpty()) r.copy(left = true) else r
+        tool = Tool.SELECT
+        refresh()
+    }
+
+    private fun copiesOf(r: Repeat) = plane?.let { project.repeat(it, r.index, r.nx, if (r.left) -r.dx else r.dx, r.ny, if (r.up) -r.dy else r.dy) }.orEmpty()
+
+    private fun applyRepeat() {
+        var p = project
+        for (q in copies) p = p.copy(items = p.items + q.copy(name = p.nextName(q.kind, q.shape)))
+        repeat = null
+        selected = null
+        change(p)
+    }
+
+    private fun repeatPanel(r: Repeat) {
+        lead(tr("Ripeti in fila", "Repeat in rows"))
+        panel.addView(ui.note(tr("Copie uguali e allineate: il tratteggio mostra dove finiscono.", "Identical, aligned copies: the dashed outlines show where they go.")))
+        fun block(label: String, n: Int, step: Double, back: Boolean, dirs: Pair<String, String>, set: (Int, Double, Boolean) -> Unit) {
+            fun put(a: Int = n, b: Double = step, c: Boolean = back) { set(a, b, c); refresh() }
+            panel.addView(ui.row(ui.text(label, 16f, bold = true).apply { layoutParams = ui.lp(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f, l = 4) },
+                ui.icon(R.drawable.ic_minus, "$label: ${tr("una in meno", "one less")}", if (n > 0) ui.accent else ui.line) { if (n > 0) put(a = n - 1) },
+                ui.figure("$n", 24f).apply { gravity = Gravity.CENTER; layoutParams = ui.lp(ui.dp(44)) },
+                ui.icon(R.drawable.ic_plus, "$label: ${tr("una in più", "one more")}", ui.accent) { if (n < 60) put(a = n + 1) }))
+            if (n > 0) panel.addView(pair(
+                ui.button(if (back) dirs.second else dirs.first) { put(c = !back) },
+                ui.button("${tr("Passo", "Spacing")} ${num(step)} m") { ui.askNumber(tr("Passo (m)", "Spacing (m)"), tr("Distanza tra lo stesso spigolo di due elementi vicini, non lo spazio vuoto in mezzo.", "Distance between the same edge of two neighbouring elements, not the gap between them."), step, 0.01, 100.0) { put(b = it) } },
+            ).apply { layoutParams = ui.lp(t = 2, b = 8) })
+        }
+        block(tr("Copie di fianco", "Copies alongside"), r.nx, r.dx, r.left, tr("A destra", "To the right") to tr("A sinistra", "To the left")) { a, b, c -> repeat = r.copy(nx = a, dx = b, left = c) }
+        block(tr("File sopra o sotto", "Rows above or below"), r.ny, r.dy, r.up, tr("In basso", "Below") to tr("In alto", "Above")) { a, b, c -> repeat = r.copy(ny = a, dy = b, up = c) }
+        val n = copies.size
+        foot(secondary(tr("Annulla", "Cancel")) { repeat = null; refresh() }, primary(if (n == 1) tr("Aggiungi 1 copia", "Add 1 copy") else "${tr("Aggiungi", "Add")} $n ${tr("copie", "copies")}", n > 0) { applyRepeat() })
     }
 
     // Fotopiano.
@@ -413,6 +581,7 @@ class EditorActivity : BaseActivity() {
     private fun refresh() {
         if (flatView) updateFlat()
         if (selected?.let { it >= project.items.size } == true) selected = null
+        copies = repeat?.let { copiesOf(it) }.orEmpty()
         canvas.invalidate()
         fun state(b: ImageButton, on: Boolean) { b.isEnabled = on; b.alpha = if (on) 1f else 0.35f }
         state(undoButton, undo.isNotEmpty())
@@ -435,6 +604,7 @@ class EditorActivity : BaseActivity() {
         footer.removeAllViews()
         when {
             searching -> searchPanel()
+            repeat != null -> repeatPanel(repeat!!)
             proposals != null -> proposalPanel(proposals.orEmpty())
             step == Step.PLANE -> planePanel()
             step == Step.SCALE -> scalePanel()
@@ -645,6 +815,7 @@ class EditorActivity : BaseActivity() {
         val acts = arrayListOf<View>(
             ui.tile(R.drawable.ic_edit, tr("Nome", "Name"), ui.ink) { ui.askText(tr("Nome", "Name"), it.name) { n -> updateItem(i) { o -> o.copy(name = n) } } },
             ui.tile(R.drawable.ic_copy, tr("Duplica", "Duplicate"), ui.ink) { duplicate(i) },
+            ui.tile(R.drawable.ic_repeat, tr("Ripeti", "Repeat"), ui.ink) { startRepeat(i) },
         )
         if (it.shape != Shape.LINE) acts += ui.tile(R.drawable.ic_tag, tr("Tipo", "Type"), ui.ink) {
             ui.sheet(tr("Tipo di elemento", "Element type"), Kind.values().map { k -> Row(k.icon, k.label, on = k == it.kind) { updateItem(i) { o -> o.copy(kind = k) } } })
@@ -688,6 +859,7 @@ class EditorActivity : BaseActivity() {
         panel.addView(line(tr("Superficie lorda", "Gross area"), "${num(t.gross)} m²"))
         panel.addView(line(tr("Aperture detratte", "Openings deducted"), "${num(t.deducted)} m²"))
         if (t.deducted != t.openings) panel.addView(line(tr("Aperture totali", "All openings"), "${num(t.openings)} m²"))
+        if (t.reveals > 0) panel.addView(line(tr("Spallette", "Reveals"), "${num(t.reveals)} m²"))
         if (t.gross == 0.0) warn(tr("Manca la facciata: disegnala per avere la superficie netta.", "There is no facade yet: draw it to get the net area."))
         if (t.outside > 0 && t.gross > 0) warn(if (t.outside == 1) tr("Un'apertura è fuori dalla facciata, ma viene detratta lo stesso.", "One opening is outside the facade but is still deducted.") else "${t.outside} ${tr("aperture sono fuori dalla facciata, ma vengono detratte lo stesso.", "openings are outside the facade but are still deducted.")}")
         if (!pl.twoDirections) warn(tr("Le misure note sono in una sola direzione: altezze o larghezze sono stimate.", "The known lengths are in one direction only: heights or widths are estimated."))
@@ -695,10 +867,83 @@ class EditorActivity : BaseActivity() {
         panel.addView(wide(ui.button(min) {
             ui.askNumber(tr("Detrai solo le aperture da (m²)", "Only deduct openings from (m²)"), tr("Vuoto per pieno: le aperture più piccole restano nel computo. Con 0 si detraggono tutte.", "Smaller openings stay in the count. With 0 all of them are deducted."), project.minOpening, 0.0, 100.0) { change(project.copy(minOpening = it)) }
         }))
+        panel.addView(wide(ui.button(if (project.reveal > 0) "${tr("Spallette profonde", "Reveals deep")} ${num(project.reveal)} m" else tr("Conta anche le spallette", "Count the reveals too")) {
+            ui.askNumber(tr("Profondità delle spallette (m)", "Depth of the reveals (m)"), tr("Lati e architrave delle aperture detratte. Con 0 non si contano.", "Sides and lintel of the deducted openings. With 0 they are not counted."), project.reveal, 0.0, 3.0) { change(project.copy(reveal = it)) }
+        }))
+        buildingPanel()
         panel.addView(ui.text(tr("Per tipo", "By type"), 15f, bold = true).apply { layoutParams = ui.lp(l = 4, t = 14, b = 4) })
         t.byKind.forEach { (k, n, a) -> panel.addView(ui.row(ui.image(k.icon, k.color, 20), line("${k.plural} ($n)", "${num(a)} m²").apply { layoutParams = ui.lp(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f, l = 8) }).apply { setPadding(ui.dp(4), 0, 0, 0) }) }
         itemList()
         foot(ui.iconButton(R.drawable.ic_share, tr("Condividi o salva", "Share or save"), primary = true) { export() })
+    }
+
+    /** Totali di tutti i prospetti, computo e dati per il PDF. */
+    private fun buildingPanel() {
+        fun head(s: String) = panel.addView(ui.text(s, 15f, bold = true).apply { layoutParams = ui.lp(l = 4, t = 18, b = 4) })
+        val total = building.totals()
+        if (building.sheets.size > 1) {
+            head(tr("Tutto l'edificio", "Whole building"))
+            val done = building.measured()
+            done.forEach { (p, pl) -> panel.addView(line(p.name, "${num(p.totals(pl).net)} m²")) }
+            panel.addView(line(tr("Superficie netta totale", "Total net area"), "${num(total.net)} m²", 16f, ui.accent))
+            val missing = building.sheets.size - done.size
+            if (missing > 0) warn(if (missing == 1) tr("Un prospetto è ancora da misurare e non è nei totali.", "One elevation is still to be measured and is not in the totals.") else "$missing ${tr("prospetti sono ancora da misurare e non sono nei totali.", "elevations are still to be measured and are not in the totals.")}")
+        }
+        panel.addView(ui.iconButton(R.drawable.ic_plus, tr("Aggiungi un altro prospetto", "Add another elevation")) { addSheet() }.apply { layoutParams = ui.lp(t = 12) })
+        head(tr("Computo", "Cost estimate"))
+        if (building.costs.isEmpty()) panel.addView(ui.note(tr("Aggiungi una lavorazione e scrivi il tuo prezzo: le quantità arrivano dalle misure.", "Add a job and type your own price: the quantities come from the measurements.")))
+        val rows = building.bill(total)
+        building.costs.forEachIndexed { i, c ->
+            val (q, a) = rows[i]
+            val texts = ui.column(ui.oneLine(ui.text(c.name, 16f, bold = true)), ui.oneLine(ui.text("${num(q)} ${c.basis.unit} × € ${Export.money(c.price)}", 13.5f, ui.muted))).apply { layoutParams = ui.lp(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f, r = 8) }
+            panel.addView(ui.row(texts, ui.figure("€ ${Export.money(a)}", 19f)).apply {
+                background = ui.ripple(ui.shape(ui.raised, 14), 14)
+                setPadding(ui.dp(14), ui.dp(10), ui.dp(14), ui.dp(10))
+                layoutParams = ui.lp(b = 8)
+                isFocusable = true
+                setOnClickListener { costMenu(i) }
+            })
+        }
+        if (rows.isNotEmpty()) panel.addView(line(tr("Totale", "Total"), "€ ${Export.money(rows.sumOf { it.second })}", 18f, ui.accent))
+        panel.addView(ui.iconButton(R.drawable.ic_costs, tr("Aggiungi una voce", "Add an item")) {
+            val jobs = listOf(
+                tr("Ponteggio", "Scaffolding") to Basis.GROSS, tr("Intonaco", "Render") to Basis.NET_REVEALS, tr("Pittura", "Paint") to Basis.NET_REVEALS,
+                tr("Cappotto", "Insulation") to Basis.NET, tr("Infissi", "Window frames") to Basis.OPENINGS, tr("Altra voce", "Other item") to Basis.NET,
+            )
+            ui.sheet(tr("Aggiungi una voce", "Add an item"), jobs.map { (n, b) -> Row(R.drawable.ic_costs, n, b.label) { askPrice(Cost(n, b, 0.0)) { edit(building.copy(costs = building.costs + it)) } } })
+        })
+        head(tr("Intestazione del PDF", "PDF heading"))
+        fun field(icon: Int, l: String, v: String, f: () -> Unit) = panel.addView(ui.row(ui.image(icon, ui.accent, 22), ui.column(ui.text(l, 13.5f, ui.muted), ui.oneLine(ui.text(v.lines().filter { it.isNotBlank() }.joinToString(", ").ifEmpty { "–" }, 15.5f))).apply { layoutParams = ui.lp(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f, l = 14) }).apply {
+            minimumHeight = ui.dp(54)
+            setPadding(ui.dp(4), ui.dp(4), ui.dp(4), ui.dp(4))
+            background = ui.ripple(null, 10)
+            isFocusable = true
+            setOnClickListener { f() }
+        })
+        val client = tr("Committente", "Client"); val address = tr("Indirizzo dell'edificio", "Building address")
+        field(R.drawable.ic_person, client, building.client) { ui.askText(client, building.client, empty = true) { edit(building.copy(client = it)) } }
+        field(R.drawable.ic_building, address, building.address) { ui.askText(address, building.address, empty = true) { edit(building.copy(address = it)) } }
+        val same = tr("Resta uguale in tutti i progetti.", "It stays the same in every project.")
+        val studio = tr("Il tuo studio o la tua impresa", "Your practice or company"); val contacts = tr("Indirizzo e recapiti dello studio", "Practice address and contacts")
+        field(R.drawable.ic_tag, studio, Store.studioName) { ui.askText(studio, Store.studioName, empty = true, message = same) { Store.studioName = it; refresh() } }
+        field(R.drawable.ic_mail, contacts, Store.studioLines) { ui.askText(contacts, Store.studioLines, empty = true, lines = 4, message = same) { Store.studioLines = it; refresh() } }
+        field(R.drawable.ic_gallery, "Logo", if (Store.logo.exists()) tr("Scelto", "Chosen") else "") {
+            if (!Store.logo.exists()) pick(LOGO)
+            else ui.sheet("Logo", listOf(Row(R.drawable.ic_gallery, tr("Cambia logo", "Change logo")) { pick(LOGO) }, Row(R.drawable.ic_delete, tr("Togli il logo", "Remove the logo"), danger = true) { Store.logo.delete(); refresh() }))
+        }
+    }
+
+    private fun askPrice(c: Cost, done: (Cost) -> Unit) = ui.askNumber("${c.name} (€${if (c.basis == Basis.COUNT) "" else "/${c.basis.unit}"})", "${tr("Il tuo prezzo unitario, calcolato su:", "Your unit price, based on:")} ${c.basis.label.lowercase()}", c.price, 0.0, 1_000_000.0) { done(c.copy(price = it)) }
+
+    private fun costMenu(i: Int) {
+        val c = building.costs[i]
+        fun put(n: Cost) = edit(building.copy(costs = building.costs.mapIndexed { k, o -> if (k == i) n else o }))
+        ui.sheet(c.name, listOf(
+            Row(R.drawable.ic_costs, tr("Prezzo", "Price"), "€ ${Export.money(c.price)}") { askPrice(c) { put(it) } },
+            Row(R.drawable.ic_table, tr("Calcolata su", "Based on"), c.basis.label) { ui.sheet(tr("Calcolata su", "Based on"), Basis.values().map { b -> Row(R.drawable.ic_table, b.label, b.unit, on = b == c.basis) { put(c.copy(basis = b)) } }) },
+            Row(R.drawable.ic_edit, tr("Rinomina", "Rename")) { ui.askText(tr("Nome", "Name"), c.name) { put(c.copy(name = it)) } },
+            Row(R.drawable.ic_delete, tr("Togli la voce", "Remove the item"), danger = true) { edit(building.copy(costs = building.costs.filterIndexed { k, _ -> k != i })) },
+        ))
     }
 
     // Esportazione.
@@ -710,16 +955,20 @@ class EditorActivity : BaseActivity() {
     private fun export() {
         val pl = plane ?: return
         val p = project
-        fun flat(side: Int): Rectified {
-            val b = requireNotNull(bitmap)
-            return Rectify.render(pixels(b), b.width, b.height, p, pl, requireNotNull(Rectify.itemsExtent(p, pl)), side)
+        val w = building
+        val shown = bitmap
+        fun flat(q: Project, plane: Plane, side: Int): Rectified {
+            val b = if (q.photo == p.photo && shown != null) shown else Images.load(Store.photo(id, q), Images.DISPLAY)
+            return Rectify.render(pixels(b), b.width, b.height, q, plane, requireNotNull(Rectify.itemsExtent(q, plane)), side)
         }
+        val studio = Store.studioName.trim()
+        val lines = Store.studioLines.lines().map { it.trim() }.filter { it.isNotEmpty() }.take(4)
         val all = listOf(
-            Format(R.drawable.ic_sheet, "PDF", tr("Scheda con foto e tabella", "Sheet with photo and table"), "pdf", "application/pdf") { PdfSheet.write(p, pl, flat(1800), it) },
-            Format(R.drawable.ic_drawing, "DXF", tr("Disegno per AutoCAD, in metri", "Drawing for AutoCAD, in metres"), "dxf", "application/dxf") { it.write(Export.dxf(p, pl).toByteArray()) },
-            Format(R.drawable.ic_table, "CSV", tr("Tabella per Excel", "Table for Excel"), "csv", "text/csv") { it.write(Export.csv(p, pl).toByteArray()) },
-            Format(R.drawable.ic_gallery, "PNG", tr("Foto raddrizzata", "Straightened photo"), "png", "image/png") { o -> flat(2600).let { r -> Bitmap.createBitmap(r.pixels, r.width, r.height, Bitmap.Config.ARGB_8888).compress(Bitmap.CompressFormat.PNG, 100, o) } },
-            Format(R.drawable.ic_computer, tr("Progetto BoxMisura", "BoxMisura project"), tr("Da riaprire sul computer o su un altro telefono", "To reopen on a computer or another phone"), "boxmisura", "application/octet-stream") { Store.export(id, p, it) },
+            Format(R.drawable.ic_sheet, "PDF", tr("Foto, disegno in scala, tabelle e computo", "Photo, scale drawing, tables and costs"), "pdf", "application/pdf") { PdfSheet.write(w, studio, lines, if (Store.logo.exists()) BitmapFactory.decodeFile(Store.logo.path) else null, { q, k -> flat(q, k, 1800) }, it) },
+            Format(R.drawable.ic_drawing, "DXF", tr("Disegno per AutoCAD, in metri", "Drawing for AutoCAD, in metres"), "dxf", "application/dxf") { it.write(Export.dxf(w).toByteArray()) },
+            Format(R.drawable.ic_table, "CSV", tr("Tabella per Excel", "Table for Excel"), "csv", "text/csv") { it.write(Export.csv(w).toByteArray()) },
+            Format(R.drawable.ic_gallery, "PNG", tr("Foto raddrizzata", "Straightened photo"), "png", "image/png") { o -> flat(p, pl, 2600).let { r -> Bitmap.createBitmap(r.pixels, r.width, r.height, Bitmap.Config.ARGB_8888).compress(Bitmap.CompressFormat.PNG, 100, o) } },
+            Format(R.drawable.ic_computer, tr("Progetto BoxMisura", "BoxMisura project"), tr("Da riaprire sul computer o su un altro telefono", "To reopen on a computer or another phone"), "boxmisura", "application/octet-stream") { Store.export(id, w, it) },
         )
         ui.sheet(tr("Condividi o salva", "Share or save"), all.map { f ->
             Row(f.icon, f.label, f.note) {
@@ -732,7 +981,7 @@ class EditorActivity : BaseActivity() {
     }
 
     private fun make(f: Format, share: Boolean) {
-        val name = project.name.map { if (it.isLetterOrDigit() || it in " ._-") it else '_' }.joinToString("").trim().trimStart('.').ifEmpty { "facciata" }
+        val name = building.title.map { if (it.isLetterOrDigit() || it in " ._-") it else '_' }.joinToString("").trim().trimStart('.').ifEmpty { "facciata" }
         val dir = FilesProvider.dir(this)
         io.execute {
             val r = runCatching {
@@ -762,6 +1011,23 @@ class EditorActivity : BaseActivity() {
     @Deprecated("Deprecated in Java")
     override fun onActivityResult(code: Int, result: Int, data: Intent?) {
         super.onActivityResult(code, result, data)
+        if (!::building.isInitialized) return
+        if (code == CAMERA) {
+            val f = File(FilesProvider.dir(this), shot ?: return)
+            shot = null
+            if (result == RESULT_OK && f.length() > 0) newSheet({ f.delete() }) { f.inputStream() } else f.delete()
+            return
+        }
+        if (code == PHOTO || code == LOGO) {
+            val from = data?.data?.takeIf { result == RESULT_OK } ?: return
+            val input = { contentResolver.openInputStream(from) ?: throw java.io.IOException(from.toString()) }
+            if (code == PHOTO) return newSheet(input = input)
+            io.execute {
+                val ok = runCatching { Images.saveLogo(input(), Store.logo) }.isSuccess
+                runOnUiThread { if (!isDestroyed) { if (!ok) ui.toast(tr("Non riesco a leggere questa immagine.", "This image cannot be read.")); refresh() } }
+            }
+            return
+        }
         val f = pending ?: return
         val uri: Uri = data?.data ?: return
         if (code != SAVE || result != RESULT_OK) return
@@ -774,6 +1040,9 @@ class EditorActivity : BaseActivity() {
 
     private companion object {
         const val SAVE = 1
+        const val CAMERA = 2
+        const val PHOTO = 3
+        const val LOGO = 4
         const val MAX_THRESHOLD = 0.75
     }
 }

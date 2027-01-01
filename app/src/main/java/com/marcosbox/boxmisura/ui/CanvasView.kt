@@ -78,6 +78,8 @@ class CanvasView(private val e: EditorActivity) : View(e) {
     }
 
     fun refit() { views[1].fit = true; invalidate() }
+    /** Un altro prospetto: si riparte dalla foto intera. */
+    fun reset() { views.forEach { it.fit = true }; focus = null; invalidate() }
 
     // Conversioni tra foto, piano e schermo.
     private fun sx(x: Double) = (width / 2 + (x - v.cx) * v.zoom).toFloat()
@@ -161,6 +163,8 @@ class CanvasView(private val e: EditorActivity) : View(e) {
         focus?.let { loupe(c, bmp, b, it) }
     }
 
+    private val dashes = android.graphics.DashPathEffect(floatArrayOf(7 * d, 4 * d), 0f)
+
     private fun drawPlane(c: Canvas) {
         val q = project.plane ?: return
         val pl = plane
@@ -229,6 +233,10 @@ class CanvasView(private val e: EditorActivity) : View(e) {
             val inside = if (it.shape == Shape.LINE || it.kind == Kind.FACADE) 0 else it.kind.rgb or if (sel) 0x57000000 else 0x33000000
             drawPath(c, points(it.pts, it.shape != Shape.LINE), it.shape != Shape.LINE, it.kind.color, if (sel) 3f else 1.8f, inside)
         }
+        // Anteprima delle copie in fila: contorno tratteggiato.
+        line.pathEffect = dashes
+        for (q in e.copies) drawPath(c, points(q.pts, q.shape != Shape.LINE), q.shape != Shape.LINE, q.kind.color, 2f, if (q.shape == Shape.LINE) 0 else q.kind.rgb or 0x26000000)
+        line.pathEffect = null
         val pl = plane ?: return
         for (i in order) {
             val it = project.items[i]

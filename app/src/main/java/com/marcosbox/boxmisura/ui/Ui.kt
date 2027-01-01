@@ -296,15 +296,18 @@ class Ui(val a: Activity) {
         d.window?.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_VISIBLE)
         // Il pulsante non chiude la finestra se il valore non è valido.
         d.setOnShowListener { d.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener { if (onOk(e.text.toString())) d.dismiss() } }
-        e.setOnEditorActionListener { _, _, _ -> if (onOk(e.text.toString())) d.dismiss(); true }
+        if (e.minLines < 2) e.setOnEditorActionListener { _, _, _ -> if (onOk(e.text.toString())) d.dismiss(); true }
         d.show()
         e.requestFocus()
         e.selectAll()
     }
 
-    fun askText(title: String, value: String, onOk: (String) -> Unit) {
-        val e = edit(value).apply { inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES }
-        dialog(title, "", e, {}) { s -> if (s.isBlank()) { e.error = tr("Scrivi un nome", "Type a name"); false } else { onOk(s.trim()); true } }
+    /** [lines] > 1 permette di andare a capo; con [empty] si può lasciare vuoto. */
+    fun askText(title: String, value: String, empty: Boolean = false, lines: Int = 1, message: String = "", onOk: (String) -> Unit) {
+        val e = edit(value)
+        if (lines > 1) { e.setSingleLine(false); e.minLines = 2; e.maxLines = lines; e.gravity = Gravity.TOP }
+        e.inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES or if (lines > 1) InputType.TYPE_TEXT_FLAG_MULTI_LINE else 0
+        dialog(title, message, e, {}) { s -> if (s.isBlank() && !empty) { e.error = tr("Scrivi un nome", "Type a name"); false } else { onOk(s.trim()); true } }
     }
 
     /** Chiede un numero: accetta sia la virgola sia il punto. */

@@ -6,6 +6,7 @@ import android.graphics.ImageDecoder
 import android.graphics.Matrix
 import android.media.ExifInterface
 import android.os.Build
+import com.marcosbox.boxmisura.core.Building
 import com.marcosbox.boxmisura.core.Project
 import com.marcosbox.boxmisura.core.tr
 import java.io.File
@@ -63,16 +64,21 @@ object Images {
         b.recycle()
     }
 
-    /** Crea un progetto da una foto. JPEG, PNG e WebP restano come sono; gli altri formati (HEIC) diventano JPEG, che si apre anche sul computer. */
-    fun newProject(input: InputStream, name: String): String {
-        val id = Store.create()
+    /**
+     * Copia la foto nella cartella del progetto e restituisce il prospetto da misurare. JPEG, PNG e WebP restano
+     * come sono; gli altri formati (HEIC) diventano JPEG, che si apre anche sul computer.
+     */
+    fun addSheet(id: String, input: InputStream, name: String): Project {
+        val dir = Store.dir(id)
+        val tmp = File(dir, "originale")
+        // Un nome mai usato: la foto di un prospetto eliminato può essere ancora in lettura.
+        val base = generateSequence(1) { it + 1 }.map { if (it == 1) "photo" else "photo-$it" }.first { b -> dir.listFiles().orEmpty().none { it.name.substringBeforeLast('.') == b } }
         try {
-            val tmp = File(Store.thumb(id).parentFile, "originale")
             tmp.outputStream().use { o -> input.use { it.copyTo(o) } }
             var i = info(tmp)
             val focal = i.focal35
             val ext = when (i.mime) { "image/jpeg" -> "jpg"; "image/png" -> "png"; "image/webp" -> "webp"; else -> null }
-            val file = File(tmp.parentFile, "photo.${ext ?: "jpg"}")
+            val file = File(dir, "$base.${ext ?: "jpg"}")
             if (ext != null) {
                 if (!tmp.renameTo(file)) throw IOException(file.path)
             } else {
@@ -85,15 +91,40 @@ object Images {
                 } else load(tmp, 4000)
                 file.outputStream().use { b.compress(Bitmap.CompressFormat.JPEG, 95, it) }
                 b.recycle()
-                tmp.delete()
                 i = info(file)
             }
-            thumbnail(file, Store.thumb(id))
-            Store.save(id, Project(name, file.name, i.width, i.height, focal))
+            return Project(name, file.name, i.width, i.height, focal)
+        } catch (e: OutOfMemoryError) {
+            throw IOException(tr("La foto è troppo grande per la memoria del telefono.", "The photo is too large for this phone's memory."))
+        } finally {
+            tmp.delete()
+        }
+    }
+
+    /** Crea un progetto da una foto. */
+    fun newProject(input: InputStream, name: String): String {
+        val id = Store.create()
+        try {
+            val p = addSheet(id, input, Building.defaultSheet(1))
+            thumbnail(Store.photo(id, p), Store.thumb(id))
+            Store.save(id, Building(name, listOf(p)))
             return id
         } catch (e: Throwable) {
             Store.delete(id)
-            throw if (e is OutOfMemoryError) IOException(tr("La foto è troppo grande per la memoria del telefono.", "The photo is too large for this phone's memory.")) else e
+            throw e
+        }
+    }
+
+    /** Il logo scelto, ridotto: nel PDF occupa pochi centimetri. */
+    fun saveLogo(input: InputStream, out: File) {
+        val tmp = File(out.parentFile, "logo-originale")
+        try {
+            tmp.outputStream().use { o -> input.use { it.copyTo(o) } }
+            val b = load(tmp, 900)
+            out.outputStream().use { b.compress(Bitmap.CompressFormat.PNG, 100, it) }
+            b.recycle()
+        } finally {
+            tmp.delete()
         }
     }
 }

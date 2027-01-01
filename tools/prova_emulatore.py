@@ -8,6 +8,7 @@ import base64
 import glob
 import html
 import io
+import json
 import os
 import re
 import subprocess
@@ -175,6 +176,69 @@ tap("Aggiungi 7", "Add 7")
 find("=Vedi i risultati", "=See the results")
 shot("17-aggiunti")
 crashed()
+# Copie in fila: l'anteprima compare e si può annullare.
+scroll_to("=Finestra 7", "=Window 7")
+tap("=Finestra 7", "=Window 7")
+scroll_to("=Ripeti", "=Repeat")
+tap("=Ripeti", "=Repeat")
+find("Copie di fianco", "Copies alongside")
+shot("18-ripeti")
+adb("shell", "input", "keyevent", "4")
+# Computo: una voce con il suo prezzo.
+tap("=Vedi i risultati", "=See the results")
+scroll_to("Aggiungi una voce", "Add an item")
+tap("Aggiungi una voce", "Add an item")
+tap("=Ponteggio", "=Scaffolding")
+adb("shell", "input", "text", "10")
+tap("=OK")
+find("1.080,00", "1,080.00")
+shot("19-computo")
+crashed()
+# Due prospetti e PDF: il secondo si aggiunge al file del progetto, perché la galleria dell'emulatore è vuota.
+adb("shell", "am", "force-stop", PKG)
+adb("root")
+time.sleep(5)
+adb("wait-for-device")
+DIR = f"/data/data/{PKG}"
+project = adb("shell", "ls", f"{DIR}/files/progetti").split()[0]
+here = f"{DIR}/files/progetti/{project}"
+j = json.loads(adb("shell", "cat", f"{here}/project.json"))
+extra = {k: v for k, v in j.items() if k not in ("more", "costs", "sheet", "client", "address")}
+second = j["photo"].replace("photo", "photo-2")
+j.update(format=2, client="Condominio Girasole", address="via Roma 1, Foggia", reveal=0.25, more=[dict(extra, name="Cortile", photo=second, format=2)])
+with open("/tmp/project.json", "w") as f:
+    json.dump(j, f)
+adb("push", "/tmp/project.json", "/data/local/tmp/project.json")
+adb("shell", f"cp {here}/{j['photo']} {here}/{second}; cat /data/local/tmp/project.json > {here}/project.json; chown $(stat -c %u:%g {here}) {here}/{second}; restorecon -R {here}")
+adb("shell", "monkey", "-p", PKG, "-c", "android.intent.category.LAUNCHER", "1")
+find("2 prospetti", "2 elevations")
+shot("20-due-prospetti")
+tap("Facciata di esempio")
+tap("scegli o aggiungi un prospetto", "choose or add an elevation")
+find("=Cortile")
+shot("21-prospetti")
+tap("=Cortile")
+find("Cortile (2/2)")
+time.sleep(3)
+tap("=Risultati", "=Results")
+scroll_to("Superficie netta totale", "Total net area")
+shot("22-edificio")
+tap("Condividi o salva", "Share or save")
+tap("=PDF")
+tap("=Condividi", "=Share")
+pdf = f"{DIR}/cache/condivisi/Facciata di esempio.pdf"
+for _ in range(40):
+    time.sleep(1)
+    size = adb("shell", f"stat -c %s '{pdf}' 2>/dev/null").strip()
+    if size and size == adb("shell", f"sleep 1; stat -c %s '{pdf}' 2>/dev/null").strip() and int(size) > 20000:
+        break
+else:
+    shot("errore")
+    sys.exit("Il PDF non è stato creato")
+with open("schermate/prova.pdf", "wb") as f:
+    f.write(adb("exec-out", f"cat '{pdf}'", binary=True))
+crashed()
+adb("shell", "input", "keyevent", "4")
 # Una foto nuova: dai quattro angoli in poi, come la userebbe chi apre l'app per la prima volta.
 adb("shell", "am", "force-stop", PKG)
 adb("shell", "monkey", "-p", PKG, "-c", "android.intent.category.LAUNCHER", "1")

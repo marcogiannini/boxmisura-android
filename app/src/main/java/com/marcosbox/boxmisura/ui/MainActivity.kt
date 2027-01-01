@@ -98,32 +98,33 @@ class MainActivity : BaseActivity() {
             setBackgroundColor(ui.line)
             layoutParams = ui.lp(h = ui.dp(150))
         }
-        val n = e.project.items.size
+        val n = e.building.sheets.sumOf { it.items.size }
+        val sheets = e.building.sheets.size
         val age = System.currentTimeMillis() - e.modified
         val whenText = if (age < DateUtils.MINUTE_IN_MILLIS) tr("adesso", "just now") else DateUtils.getRelativeTimeSpanString(e.modified, e.modified + age, DateUtils.MINUTE_IN_MILLIS)
-        val count = if (n == 0) tr("Da misurare", "To be measured") else "$n ${if (n == 1) tr("elemento", "element") else tr("elementi", "elements")}"
-        val texts = ui.column(ui.oneLine(ui.text(e.project.name, 17f, bold = true)), ui.oneLine(ui.text("$count, $whenText", 14f, ui.muted)))
+        val count = if (n == 0) tr("Da misurare", "To be measured") else if (sheets > 1) "$sheets ${tr("prospetti", "elevations")}" else "$n ${if (n == 1) tr("elemento", "element") else tr("elementi", "elements")}"
+        val texts = ui.column(ui.oneLine(ui.text(e.building.title, 17f, bold = true)), ui.oneLine(ui.text("$count, $whenText", 14f, ui.muted)))
             .apply { layoutParams = ui.lp(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f, r = 8) }
-        val net = e.project.solve()?.takeIf { it.scaled }?.let { e.project.totals(it).net }?.takeIf { it > 0 }
+        val net = e.building.totals().net.takeIf { it > 0 }
         val row = ui.row(texts)
         if (net != null) row.addView(ui.figure("${num(net)} m²", 21f, ui.accent))
-        row.addView(ui.icon(R.drawable.ic_more, "${tr("Azioni per", "Actions for")} ${e.project.name}", ui.muted) { actions(e) })
+        row.addView(ui.icon(R.drawable.ic_more, "${tr("Azioni per", "Actions for")} ${e.building.title}", ui.muted) { actions(e) })
         row.setPadding(ui.dp(14), ui.dp(8), ui.dp(2), ui.dp(8))
         return ui.column(img, row).apply {
             background = ui.shape(ui.surface, 18)
             foreground = ui.ripple(null, 18)
             clipToOutline = true
             isFocusable = true
-            contentDescription = e.project.name
+            contentDescription = e.building.title
             layoutParams = ui.lp(b = 14)
             setOnClickListener { edit(e.id) }
         }
     }
 
-    private fun actions(e: Store.Entry) = ui.sheet(e.project.name, listOf(
-        Row(R.drawable.ic_edit, tr("Rinomina", "Rename")) { ui.askText(tr("Nome del progetto", "Project name"), e.project.name) { Store.save(e.id, e.project.copy(name = it)); refresh() } },
+    private fun actions(e: Store.Entry) = ui.sheet(e.building.title, listOf(
+        Row(R.drawable.ic_edit, tr("Rinomina", "Rename")) { ui.askText(tr("Nome del progetto", "Project name"), e.building.title) { Store.save(e.id, e.building.copy(title = it)); refresh() } },
         Row(R.drawable.ic_delete, tr("Elimina", "Delete"), danger = true) {
-            ui.confirm(tr("Eliminare il progetto?", "Delete the project?"), "${e.project.name}: ${tr("la foto e le misure non si potranno recuperare.", "the photo and the measurements cannot be recovered.")}", tr("Elimina", "Delete")) { Store.delete(e.id); refresh() }
+            ui.confirm(tr("Eliminare il progetto?", "Delete the project?"), "${e.building.title}: ${tr("foto e misure non si potranno recuperare.", "photos and measurements cannot be recovered.")}", tr("Elimina", "Delete")) { Store.delete(e.id); refresh() }
         },
     ))
 
