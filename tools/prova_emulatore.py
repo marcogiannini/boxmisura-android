@@ -90,6 +90,10 @@ def miniatures():
         t = base64.b64encode(b.getvalue()).decode()
         for i in range(0, len(t), 8000):
             print("MINI", os.path.basename(f)[:-4], t[i:i + 8000])
+    if os.path.exists("schermate/prova.pdf"):
+        t = base64.b64encode(open("schermate/prova.pdf", "rb").read()).decode()
+        for i in range(0, len(t), 8000):
+            print("PDF", t[i:i + 8000])
 
 
 import atexit
@@ -179,8 +183,8 @@ crashed()
 # Copie in fila: l'anteprima compare e si può annullare.
 scroll_to("=Finestra 7", "=Window 7")
 tap("=Finestra 7", "=Window 7")
-scroll_to("=Ripeti", "=Repeat")
-tap("=Ripeti", "=Repeat")
+scroll_to("=In fila", "=In rows")
+tap("=In fila", "=In rows")
 find("Copie di fianco", "Copies alongside")
 shot("18-ripeti")
 adb("shell", "input", "keyevent", "4")

@@ -815,7 +815,7 @@ class EditorActivity : BaseActivity() {
         val acts = arrayListOf<View>(
             ui.tile(R.drawable.ic_edit, tr("Nome", "Name"), ui.ink) { ui.askText(tr("Nome", "Name"), it.name) { n -> updateItem(i) { o -> o.copy(name = n) } } },
             ui.tile(R.drawable.ic_copy, tr("Duplica", "Duplicate"), ui.ink) { duplicate(i) },
-            ui.tile(R.drawable.ic_repeat, tr("Ripeti", "Repeat"), ui.ink) { startRepeat(i) },
+            ui.tile(R.drawable.ic_repeat, tr("In fila", "In rows"), ui.ink) { startRepeat(i) },
         )
         if (it.shape != Shape.LINE) acts += ui.tile(R.drawable.ic_tag, tr("Tipo", "Type"), ui.ink) {
             ui.sheet(tr("Tipo di elemento", "Element type"), Kind.values().map { k -> Row(k.icon, k.label, on = k == it.kind) { updateItem(i) { o -> o.copy(kind = k) } } })
