@@ -2,6 +2,7 @@ package com.marcosbox.boxmisura
 
 import android.content.Context
 import android.content.SharedPreferences
+import com.marcosbox.boxmisura.core.Building
 import com.marcosbox.boxmisura.core.Project
 import com.marcosbox.boxmisura.core.tr
 import java.io.File
@@ -27,48 +28,59 @@ object Store {
         get() = prefs.getString("theme", "dark") ?: "dark"
         set(v) = prefs.edit().putString("theme", v).apply()
 
-    class Entry(val id: String, val project: Project, val modified: Long)
+    /** Intestazione dei PDF: vale per tutti i progetti. */
+    var studioName: String
+        get() = prefs.getString("studio", "") ?: ""
+        set(v) = prefs.edit().putString("studio", v).apply()
+    var studioLines: String
+        get() = prefs.getString("studioLines", "") ?: ""
+        set(v) = prefs.edit().putString("studioLines", v).apply()
+    val logo get() = File(root.parentFile, "logo.png")
+
+    class Entry(val id: String, val building: Building, val modified: Long)
 
     fun list(): List<Entry> = root.listFiles().orEmpty().mapNotNull { d ->
         val f = File(d, JSON)
-        runCatching { Entry(d.name, Project.fromJson(f.readText()), f.lastModified()) }.getOrNull()
+        runCatching { Entry(d.name, Building.fromJson(f.readText()), f.lastModified()) }.getOrNull()
     }.sortedByDescending { it.modified }
 
-    fun load(id: String): Project = Project.fromJson(File(dir(id), JSON).readText())
+    fun load(id: String): Building = Building.fromJson(File(dir(id), JSON).readText())
     fun photo(id: String, p: Project) = File(dir(id), safe(p.photo))
     fun thumb(id: String) = File(dir(id), "thumb.jpg")
-    private fun dir(id: String) = File(root, safe(id))
+    fun dir(id: String) = File(root, safe(id))
 
     /** I nomi arrivano anche da file ricevuti: mai uscire dalla cartella del progetto. */
     private fun safe(name: String) = name.also { require(it.isNotEmpty() && !it.startsWith(".") && it.none { c -> c == '/' || c == '\\' }) }
 
     fun create(): String = UUID.randomUUID().toString().also { File(root, it).mkdirs() }
 
-    @Synchronized fun save(id: String, p: Project) {
+    @Synchronized fun save(id: String, b: Building) {
         val d = dir(id)
         if (!d.exists()) return // eliminato nel frattempo
         val tmp = File(d, "$JSON.tmp")
-        tmp.writeText(p.toJson())
+        tmp.writeText(b.toJson())
         if (!tmp.renameTo(File(d, JSON))) throw java.io.IOException(d.path)
     }
 
     fun delete(id: String) { dir(id).deleteRecursively() }
 
     /** File `.boxmisura`, lo stesso della versione per computer. */
-    fun export(id: String, p: Project, out: OutputStream) = ZipOutputStream(out).use { z ->
+    fun export(id: String, b: Building, out: OutputStream) = ZipOutputStream(out).use { z ->
         z.putNextEntry(ZipEntry(JSON))
-        z.write(p.toJson().toByteArray())
+        z.write(b.toJson().toByteArray())
         z.closeEntry()
-        z.putNextEntry(ZipEntry(p.photo))
-        photo(id, p).inputStream().use { it.copyTo(z) }
-        z.closeEntry()
+        for (p in b.sheets) {
+            z.putNextEntry(ZipEntry(p.photo))
+            photo(id, p).inputStream().use { it.copyTo(z) }
+            z.closeEntry()
+        }
     }
 
     /** Restituisce l'identificativo del nuovo progetto; se il file non è valido non lascia nulla. */
     fun import(input: InputStream): String {
         val id = create()
         try {
-            var p: Project? = null
+            var b: Building? = null
             ZipInputStream(input).use { z ->
                 while (true) {
                     val e = z.nextEntry ?: break
@@ -85,13 +97,15 @@ object Store {
                             o.write(buf, 0, n)
                         }
                     }
-                    if (e.name == JSON) p = Project.fromJson(f.readText())
+                    if (e.name == JSON) b = Building.fromJson(f.readText())
                 }
             }
-            val project = requireNotNull(p)
-            require(photo(id, project).exists())
-            Images.check(photo(id, project), project)
-            Images.thumbnail(photo(id, project), thumb(id))
+            val building = requireNotNull(b)
+            for (p in building.sheets) {
+                require(photo(id, p).exists())
+                Images.check(photo(id, p), p)
+            }
+            Images.thumbnail(photo(id, building.sheets[0]), thumb(id))
             return id
         } catch (e: Exception) {
             delete(id)

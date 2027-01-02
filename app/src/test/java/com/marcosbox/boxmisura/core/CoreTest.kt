@@ -23,7 +23,8 @@ class CoreTest {
     }
     private fun rect(x: Double, y: Double, w: Double, h: Double, z: Double = 0.0) = listOf(shot(x, y, z), shot(x + w, y, z), shot(x + w, y + h, z), shot(x, y + h, z))
     private val quad = rect(1.0, 1.0, 9.0, 6.0)
-    private fun example() = ZipFile(File("src/main/assets/esempio.boxmisura")).use { z -> Project.fromJson(z.getInputStream(z.getEntry("project.json")).readBytes().decodeToString()) }
+    private fun building() = ZipFile(File("src/main/assets/esempio.boxmisura")).use { z -> Building.fromJson(z.getInputStream(z.getEntry("project.json")).readBytes().decodeToString()) }
+    private fun example() = building().sheets[0]
 
     @Before fun italiano() = Locale.setDefault(Locale.ITALY)
 
@@ -69,7 +70,47 @@ class CoreTest {
             assertEquals(n, h, m.height, 0.005)
         }
         assertEquals(83.74, p.totals(pl).net, 0.02)
-        assertEquals(p, Project.fromJson(p.toJson()))
+        val b = building()
+        assertEquals(b, Building.fromJson(b.toJson()))
+        assertTrue(b.toJson().contains("\"format\": 1"))
+        // Con due prospetti il formato cambia: le versioni vecchie lo rifiutano invece di perderne uno.
+        val two = b.copy(title = "Casa", client = "Rossi", sheets = listOf(p, p.copy(name = "Retro", photo = "photo-2.jpg", reveal = 0.2)), costs = listOf(Cost("Pittura", Basis.NET_REVEALS, 12.5)))
+        assertEquals(two, Building.fromJson(two.toJson()))
+        assertEquals("Prospetto 3", two.nextSheet())
+        assertEquals(2 * 83.74, two.totals().net, 0.04)
+    }
+
+    @Test fun spalletteEComputo() {
+        val p = example().copy(reveal = 0.25)
+        val t = p.totals(p.solve()!!)
+        assertEquals(13.275, t.reveals, 0.01)
+        assertEquals(11, t.count)
+        val b = Building("Casa", listOf(p, p), costs = listOf(Cost("Intonaco", Basis.NET_REVEALS, 28.0), Cost("Ponteggio", Basis.GROSS, 14.5)))
+        val c = Export.csv(b)
+        assertTrue(c, c.contains("Intonaco;Netta + spallette;194,03;m²;28,00;5432,84") && c.contains("Totale;;;;;8564,84"))
+        assertEquals("1.234.567,80", Export.money(1234567.8))
+        assertEquals("-999,00", Export.money(-999.0))
+    }
+
+    @Test fun copieInFila() {
+        val p = example().let { e -> e.copy(items = e.items.filter { it.name == "Finestra 1" || it.name == "Facciata 1" }) }
+        val pl = p.solve()!!
+        assertEquals(2.4, p.pitch(pl, 1)!!.first, 1e-9)
+        val c = p.repeat(pl, 1, 3, 2.4, 1, 3.0)
+        assertEquals(7, c.size)
+        val m = p.measure(pl, c[2])!!
+        assertEquals(1.2, m.width, 0.005)
+        assertEquals(1.5, m.height, 0.005)
+        assertEquals(6, p.copy(items = p.items + c[0]).repeat(pl, 1, 3, 2.4, 1, 3.0).size)
+        assertTrue(p.repeat(pl, 1, 60, 3.0, 0, 1.0).size < 60)
+    }
+
+    @Test fun scalaEQuote() {
+        assertEquals(100 to false, Drawing.fit(12.0, 9.0))
+        assertEquals(100 to true, Drawing.fit(20.0, 9.0))
+        assertEquals(50 to false, Drawing.fit(6.0, 7.0))
+        assertEquals(null, Drawing.fit(900.0, 9.0))
+        assertEquals(3, Drawing.marks(listOf(0.0, 5.0, 1.02, 1.0, 0.98, 5.0)).size)
     }
 
     @Test fun vuotoPerPieno() {
@@ -82,10 +123,10 @@ class CoreTest {
     @Test fun esportazioni() {
         var p = example()
         p = p.copy(items = p.items.mapIndexed { i, it -> if (i == 1) it.copy(name = "=1+1; è") else it })
-        val pl = p.solve()!!
-        val d = Export.dxf(p, pl)
+        val b = Building("Casa", listOf(p))
+        val d = Export.dxf(b)
         assertTrue(d.all { it.code < 128 } && d.endsWith("EOF\n"))
-        assertTrue(Export.csv(p, pl), Export.csv(p, pl).contains("\"'=1+1; è\";Finestra;1,20;1,50;1,80;5,40;;"))
+        assertTrue(Export.csv(b), Export.csv(b).contains("\"'=1+1; è\";Finestra;1,20;1,50;1,80;5,40;;"))
     }
 
     @Test fun fotopiano() {

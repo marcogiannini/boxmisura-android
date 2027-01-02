@@ -32,10 +32,13 @@ RISULTATI
 • Larghezza, altezza, superficie e perimetro di ogni elemento
 • Superficie lorda, aperture e superficie netta
 • Soglia per il vuoto per pieno
-• Correzione di sporgenze e rientranze
+• Spallette, sporgenze e rientranze
+• Più prospetti nello stesso progetto, con il totale dell'edificio
+• Finestre uguali copiate in fila, allineate
+• Computo con i tuoi prezzi: ponteggio, intonaco, pittura, cappotto
 
 ESPORTAZIONE
-• PDF con foto raddrizzata e tabella
+• PDF con foto, disegno quotato in scala, tabelle e computo, con il logo del tuo studio
 • DXF in metri, con un layer per tipo di elemento
 • CSV per i fogli di calcolo e PNG della foto raddrizzata
 • Progetto da continuare con BoxMisura per Windows, macOS e Linux
@@ -75,16 +78,19 @@ RESULTS
 • Width, height, area and perimeter of every element
 • Gross area, openings and net area
 • Minimum size for deducting openings
-• Correction for projecting and recessed parts
+• Reveals, projecting and recessed parts
+• Several elevations in one project, with the building total
+• Identical windows copied in aligned rows
+• Cost estimate with your own prices: scaffolding, render, paint, insulation
 
 EXPORT
-• PDF with straightened photo and table
+• PDF with photo, dimensioned scale drawing, tables and costs, with your practice logo
 • DXF in metres, one layer per type of element
 • CSV for spreadsheets and PNG of the straightened photo
 • Project file to continue in BoxMisura for Windows, macOS and Linux
 
 PRIVACY
-• No permissions requested and no internet connection
+• No permissions requested and no internet connection: recognition runs on the phone too
 • No ads, accounts or tracking
 • Open source, MIT license
 

@@ -32,9 +32,10 @@ def go(items,f,tag):
         h,w=im.shape[:2]; a=np.array([[c,x0*w,y0*h,x1*w,y1*h] for c,x0,y0,x1,y1 in b],np.float32).reshape(-1,5)
         out.append((os.path.basename(j),cv2.imencode('.jpg',im,[cv2.IMWRITE_JPEG_QUALITY,95])[1],a,tag))
     return out
-M={0:0,5:1,2:1,3:None,1:None,4:None}
-def fs(b,W,H): return [(M[c],*r) for c,*r in b if M.get(c) is not None]
-c=go(cmp(),unisci,'cmp'); te=[x for i,x in enumerate(c) if i%19 in(3,9,15)]; tr=[x for i,x in enumerate(c) if i%19 not in(3,9,15)]
-a,b=go(spb('train'),fs,'spb'),go(spb('test'),fs,'spb')
-pickle.dump((tr,a,te,b),open('dati.pkl','wb')); print(len(tr),len(a),len(te),len(b))
-for n,d in(('cmp train',tr),('cmp test',te),('spb',a)): print(n,{k:int(sum((x[2][:,0]==k).sum() for x in d)) for k in(-1,0,1,2)})
+if __name__=='__main__':
+    M={0:0,5:1,2:1,3:None,1:None,4:None}
+    def fs(b,W,H): return [(M[c],*r) for c,*r in b if M.get(c) is not None]
+    c=go(cmp(),unisci,'cmp'); te=[x for i,x in enumerate(c) if i%19 in(3,9,15)]; tr=[x for i,x in enumerate(c) if i%19 not in(3,9,15)]
+    a,b=go(spb('train'),fs,'spb'),go(spb('test'),fs,'spb')
+    pickle.dump((tr,a,te,b),open('dati.pkl','wb')); print(len(tr),len(a),len(te),len(b))
+    for n,d in(('cmp train',tr),('cmp test',te),('spb',a)): print(n,{k:int(sum((x[2][:,0]==k).sum() for x in d)) for k in(-1,0,1,2)})
