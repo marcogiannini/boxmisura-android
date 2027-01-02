@@ -1,9 +1,10 @@
 import pickle,random,time,sys,math,copy
-from rete import *; from decod import *
+from rete import *; from decod import *; from chiudi import chiudi
 torch.set_num_threads(2); random.seed(1); np.random.seed(1); torch.manual_seed(1)
-tr,spb,te,spbt=pickle.load(open('dati.pkl','rb')); S=448; B=8; EP=int(sys.argv[1])
+tr,spb,te,spbt,te2=pickle.load(open('dati3.pkl','rb')); S=448; B=8; EP=int(sys.argv[1])
 def campione(it):
     _,im,b,tag=it; im=cv2.imdecode(im,1); h,w=im.shape[:2]
+    if random.random()<.3: im=chiudi(im,b)
     s=math.exp(random.uniform(math.log(.42),math.log(1.15))); 
     if tag=='spb': s*=.85
     ax=math.exp(random.uniform(-.13,.13)); cx,cy=random.uniform(0,w),random.uniform(0,h)
@@ -57,17 +58,17 @@ def loss(hc,hb,hm,wt,bx,bm):
             lb=lb+(1-i/u+(c-u)/c).mean()*2+((e-g).abs()/size).mean()*4
     return lh+lb,lh
 if __name__=='__main__':
-    m=Rete(); carica_timm(m,'mobilenetv2_100_ra-b33bc2c4.pth'); m=m.to(memory_format=torch.channels_last); ema=copy.deepcopy(m).eval()
+    m=Rete(); m.load_state_dict(torch.load('modello.pt',weights_only=True)); m=m.to(memory_format=torch.channels_last); ema=copy.deepcopy(m).eval()
     fp=[p for n,p in m.named_parameters() if n.startswith('f.')]; hp=[p for n,p in m.named_parameters() if not n.startswith('f.')]
-    opt=torch.optim.AdamW([dict(params=fp,lr=6e-4),dict(params=hp,lr=2e-3)],weight_decay=1e-2)
+    opt=torch.optim.AdamW([dict(params=fp,lr=4e-4),dict(params=hp,lr=1.3e-3)],weight_decay=1e-2)
     rari=[x for x in tr if ((x[2][:,0]==1)|(x[2][:,0]==2)).any()]; porte=[x for x in spb if (x[2][:,0]==1).any()]
     # Porte e balconi sono pochi: le foto che li contengono si vedono più spesso.
     epoca=lambda:tr+random.choices(rari,k=len(tr))+random.sample(porte,150)+random.sample(spb,70); N=len(epoca())//B; tot=N*EP
     sch=torch.optim.lr_scheduler.LambdaLR(opt,lambda i:min(1,(i+1)/150)*(.03+.97*.5*(1+math.cos(math.pi*min(1,i/tot))))); it=0
     import os
     ep0=0
-    if os.path.exists('ck.pt'):
-        k=torch.load('ck.pt',weights_only=True); m.load_state_dict(k['m']); ema.load_state_dict(k['e']); opt.load_state_dict(k['o']); sch.load_state_dict(k['s']); ep0=k['ep']+1; it=k['it']; random.seed(ep0)
+    if os.path.exists('ck3.pt'):
+        k=torch.load('ck3.pt',weights_only=True); m.load_state_dict(k['m']); ema.load_state_dict(k['e']); opt.load_state_dict(k['o']); sch.load_state_dict(k['s']); ep0=k['ep']+1; it=k['it']; random.seed(ep0)
     for ep in range(ep0,EP):
         m.train(); t=time.time(); sl=sh=0; l=epoca(); random.shuffle(l)
         for b in torch.utils.data.DataLoader(DS(l),B,drop_last=True,num_workers=1,prefetch_factor=4,worker_init_fn=lambda i,e=ep:(random.seed(e*7+1),np.random.seed(e*7+1),cv2.setNumThreads(1))):
@@ -79,5 +80,5 @@ if __name__=='__main__':
                     if a.dtype.is_floating_point: a.mul_(d).add_(c,alpha=1-d)
                     else: a.copy_(c)
         print(ep,f'{sl/N:.3f} {sh/N:.3f} {time.time()-t:.0f}s',end=' ',flush=True)
-        if ep%4==3 or ep==EP-1: print(valuta(ema,te,768),end='')
-        print(flush=True); torch.save(ema.state_dict(),'modello.pt'); torch.save(dict(m=m.state_dict(),e=ema.state_dict(),o=opt.state_dict(),s=sch.state_dict(),ep=ep,it=it),'ck.tmp'); os.replace('ck.tmp','ck.pt')
+        if ep%4==3 or ep==EP-1: print(valuta(ema,te,768),'PROVA2',valuta(ema,te2,768),end='')
+        print(flush=True); torch.save(ema.state_dict(),'modello3.pt'); torch.save(dict(m=m.state_dict(),e=ema.state_dict(),o=opt.state_dict(),s=sch.state_dict(),ep=ep,it=it),'ck.tmp'); os.replace('ck.tmp','ck3.pt')

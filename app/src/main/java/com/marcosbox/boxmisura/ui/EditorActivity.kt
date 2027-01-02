@@ -964,7 +964,7 @@ class EditorActivity : BaseActivity() {
         val studio = Store.studioName.trim()
         val lines = Store.studioLines.lines().map { it.trim() }.filter { it.isNotEmpty() }.take(4)
         val all = listOf(
-            Format(R.drawable.ic_sheet, "PDF", tr("Foto, disegno in scala, tabelle e computo", "Photo, scale drawing, tables and costs"), "pdf", "application/pdf") { PdfSheet.write(w, studio, lines, if (Store.logo.exists()) BitmapFactory.decodeFile(Store.logo.path) else null, { q, k -> flat(q, k, 1800) }, it) },
+            Format(R.drawable.ic_sheet, "PDF", tr("Foto, disegno in scala, tabelle e computo", "Photo, scale drawing, tables and costs"), "pdf", "application/pdf") { PdfSheet.write(w, studio, lines, if (Store.logo.exists()) BitmapFactory.decodeFile(Store.logo.path) else null, { q, k -> flat(q, k, 1500) }, it) },
             Format(R.drawable.ic_drawing, "DXF", tr("Disegno per AutoCAD, in metri", "Drawing for AutoCAD, in metres"), "dxf", "application/dxf") { it.write(Export.dxf(w).toByteArray()) },
             Format(R.drawable.ic_table, "CSV", tr("Tabella per Excel", "Table for Excel"), "csv", "text/csv") { it.write(Export.csv(w).toByteArray()) },
             Format(R.drawable.ic_gallery, "PNG", tr("Foto raddrizzata", "Straightened photo"), "png", "image/png") { o -> flat(p, pl, 2600).let { r -> Bitmap.createBitmap(r.pixels, r.width, r.height, Bitmap.Config.ARGB_8888).compress(Bitmap.CompressFormat.PNG, 100, o) } },

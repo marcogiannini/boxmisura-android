@@ -1,6 +1,6 @@
 import pickle,sys; from quant import *; from decod import *
 torch.set_num_threads(2)
-tr,_,te,spt=pickle.load(open('dati.pkl','rb')); 
+if __name__=='__main__': tr,_,te,spt=pickle.load(open('dati.pkl','rb'))
 def allinea(d,tol=.35,sim=.18):
     """porta sulla mediana i lati di finestre e porte simili e allineate"""
     d=d.copy(); o=d.copy()
